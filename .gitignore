@@ -1,0 +1,29 @@
+# Runtime uploads (root)
+uploads/
+**/uploads/
+
+# Maven
+target/
+**/target/
+
+# Node
+node_modules/
+
+# Logs
+*.log
+
+# Environment files
+.env
+*.env
+!*.env.example
+Backend/Backend/src/main/resources/.env
+vetLink/.env
+
+.idea/
+.env
+vetLink/.env
+
+# OS
+.DS_Store
+Thumbs.db
+
