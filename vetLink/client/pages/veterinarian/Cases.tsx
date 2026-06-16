@@ -148,19 +148,6 @@ export default function VeterinarianCases() {
     }
   };
 
-  const handleMarkAsInProgress = async (caseId: number) => {
-    try {
-      const updatedCase = await caseAPI.updateCase(caseId, { status: 'IN_PROGRESS' });
-      const updateList = (list: CaseDTO[]) => list.map((c) => (c.id === caseId ? updatedCase : c));
-      setCases(updateList(cases));
-      setSectorCases(updateList(sectorCases));
-      setEscalatedCases(updateList(escalatedCases));
-      toast.success('Case marked as in progress');
-    } catch (err: any) {
-      toast.error(err.message || 'Failed to update case status');
-    }
-  };
-
   const handleDeleteCase = async (caseId: number) => {
     setCaseToDelete(caseId);
     setShowDeleteConfirm(true);
@@ -373,15 +360,7 @@ export default function VeterinarianCases() {
                               Mark Received
                             </button>
                           )}
-                          {normalizeCaseStatus(c.status) === 'RECEIVED' && (
-                            <button
-                              onClick={() => handleMarkAsInProgress(c.id!)}
-                              className="text-indigo-600 font-semibold hover:underline"
-                            >
-                              Start Treatment
-                            </button>
-                          )}
-                          {['OPEN', 'RECEIVED', 'IN_PROGRESS'].includes(normalizeCaseStatus(c.status)) && (
+                          {['OPEN', 'RECEIVED', 'ASSIGNED', 'IN_PROGRESS'].includes(normalizeCaseStatus(c.status)) && (
                             <button
                               onClick={() => handleOpenCompleteDialog(c)}
                               className="text-green-600 font-semibold hover:underline"

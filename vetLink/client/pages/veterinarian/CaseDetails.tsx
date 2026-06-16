@@ -16,6 +16,8 @@ import {
 } from 'lucide-react';
 import { useLanguage } from '@/lib/LanguageContext';
 import { useAuth } from '@/lib/AuthContext';
+import { formatDate, formatDateTime } from '@/lib/dateUtils';
+import { getCaseStatusDisplay } from '@/lib/caseUtils';
 import { toast } from 'sonner';
 
 export default function VeterinarianCaseDetails() {
@@ -237,7 +239,7 @@ export default function VeterinarianCaseDetails() {
               <h1 className="text-3xl font-bold text-foreground mt-1">{caseData.title}</h1>
               <div className="flex items-center gap-3 mt-3">
                 <span className={`px-3 py-1 rounded-full text-xs font-semibold capitalize ${getStatusColor(caseData.status)}`}>
-                  {caseData.status}
+                  {getCaseStatusDisplay(caseData.status).label}
                 </span>
               </div>
             </div>
@@ -248,11 +250,11 @@ export default function VeterinarianCaseDetails() {
         <div className="grid grid-cols-4 gap-4">
           <div className="bg-white p-4 rounded-lg border border-gray-200">
             <p className="text-xs font-medium text-muted-foreground mb-1">{t('created')}</p>
-            <p className="font-semibold text-foreground">{new Date(caseData.createdAt).toLocaleDateString()}</p>
+            <p className="font-semibold text-foreground">{formatDate(caseData.createdAt)}</p>
           </div>
           <div className="bg-white p-4 rounded-lg border border-gray-200">
             <p className="text-xs font-medium text-muted-foreground mb-1">{t('lastUpdated')}</p>
-            <p className="font-semibold text-foreground">{new Date(caseData.updatedAt || caseData.createdAt).toLocaleDateString()}</p>
+            <p className="font-semibold text-foreground">{formatDate(caseData.updatedAt || caseData.createdAt)}</p>
           </div>
           <div className="bg-white p-4 rounded-lg border border-gray-200">
             <p className="text-xs font-medium text-muted-foreground mb-1">{t('caseId')}</p>
@@ -404,7 +406,7 @@ export default function VeterinarianCaseDetails() {
                         <p className="font-semibold text-foreground">{record.recordType}</p>
                         <p className="text-sm text-muted-foreground">{record.details || record.description}</p>
                         <p className="text-xs text-muted-foreground mt-1">
-                          {new Date(record.createdAt).toLocaleDateString()}
+                          {formatDate(record.createdAt)}
                         </p>
                       </div>
                     ))}
@@ -490,9 +492,24 @@ export default function VeterinarianCaseDetails() {
                   </div>
                   <div className="pb-8">
                     <p className="font-semibold text-foreground">Case Created</p>
-                    <p className="text-sm text-muted-foreground">{new Date(caseData.createdAt).toLocaleString()}</p>
+                    <p className="text-sm text-muted-foreground">{formatDateTime(caseData.createdAt)}</p>
                   </div>
                 </div>
+
+                {(caseData.status === 'RECEIVED' || caseData.status === 'ASSIGNED' || caseData.status === 'IN_PROGRESS') && (
+                  <div className="flex gap-4">
+                    <div className="flex flex-col items-center">
+                      <div className="w-4 h-4 bg-blue-600 rounded-full"></div>
+                      <div className="w-1 h-20 bg-gray-200 mt-2"></div>
+                    </div>
+                    <div className="pb-8">
+                      <p className="font-semibold text-foreground">Initial Assessment</p>
+                      <p className="text-sm text-muted-foreground">
+                        {formatDateTime(caseData.updatedAt || caseData.createdAt)}
+                      </p>
+                    </div>
+                  </div>
+                )}
 
                 {healthRecords.map((record: any, index: number) => (
                   <div key={record.id} className="flex gap-4">
@@ -502,7 +519,7 @@ export default function VeterinarianCaseDetails() {
                     </div>
                     <div className="pb-8">
                       <p className="font-semibold text-foreground">{record.recordType}</p>
-                      <p className="text-sm text-muted-foreground">{new Date(record.createdAt).toLocaleString()}</p>
+                      <p className="text-sm text-muted-foreground">{formatDateTime(record.createdAt)}</p>
                     </div>
                   </div>
                 ))}
@@ -514,7 +531,7 @@ export default function VeterinarianCaseDetails() {
                     </div>
                     <div>
                       <p className="font-semibold text-foreground">Case Completed</p>
-                      <p className="text-sm text-muted-foreground">{new Date(caseData.updatedAt || caseData.createdAt).toLocaleString()}</p>
+                      <p className="text-sm text-muted-foreground">{formatDateTime(caseData.updatedAt || caseData.createdAt)}</p>
                     </div>
                   </div>
                 )}

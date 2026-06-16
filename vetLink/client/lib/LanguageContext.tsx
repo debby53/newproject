@@ -60,6 +60,9 @@ const translations = {
     continueLearning: 'Continue Learning',
     feedAdvisor: 'Feed Advisor',
     marketplace: 'Marketplace',
+    contactSeller: 'Contact',
+    contactSellerDesc: 'Reach out about',
+    videoCall: 'Video Call',
     myCourses: 'My Courses',
     createCourse: 'Create Course',
     logTreatment: 'Log Treatment',
@@ -75,6 +78,7 @@ const translations = {
     scheduleVisit: 'Schedule Visit',
     createPlan: 'Create Treatment Plan',
     treatmentPlanCreated: 'Treatment plan created successfully',
+    activePlans: 'Active Plans',
     treatmentDeleted: 'Treatment plan deleted',
 
     // CAHW
@@ -878,6 +882,9 @@ const translations = {
     continueLearning: 'Komeza Kwiga',
     feedAdvisor: 'Inama ku Kugaburira',
     marketplace: 'Isoko',
+    contactSeller: 'Twandikire',
+    contactSellerDesc: 'Vugana kuri',
+    videoCall: 'Guhamagara na Video',
     myCourses: 'Amasomo Yanjye',
     createCourse: 'Kora Isomo',
     logTreatment: 'Andika Ubuvuzi',
@@ -1700,6 +1707,9 @@ const translations = {
   fr: {
     feedAdvisor: 'Conseiller Alimentaire',
     marketplace: 'Marché',
+    contactSeller: 'Contacter',
+    contactSellerDesc: 'Contacter au sujet de',
+    videoCall: 'Appel vidéo',
     myCourses: 'Mes Cours',
     createCourse: 'Créer un Cours',
     logTreatment: 'Enregistrer Traitement',

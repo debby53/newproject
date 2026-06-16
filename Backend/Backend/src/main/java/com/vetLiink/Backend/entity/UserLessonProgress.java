@@ -35,6 +35,10 @@ public class UserLessonProgress {
     @Column(nullable = false)
     private Boolean quizPassed = false;
 
+    @Builder.Default
+    @Column(nullable = false)
+    private Boolean videoWatched = false;
+
     @Column
     private Integer quizScore;
 

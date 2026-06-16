@@ -1,12 +1,15 @@
 import { useState, useEffect } from 'react';
+import { useNavigate } from 'react-router-dom';
 import SidebarLayout from '@/components/SidebarLayout';
 import { Search, Phone, Mail, MapPin, UserCheck, ShieldCheck } from 'lucide-react';
 import { useAuth } from '@/lib/AuthContext';
 import { userAPI, UserDTO } from '@/lib/apiService';
 import { locationService } from '@/lib/locationService';
+import { toast } from 'sonner';
 
 export default function CAHWs() {
     const { user } = useAuth();
+    const navigate = useNavigate();
     const [searchQuery, setSearchQuery] = useState('');
     const [cahws, setCahws] = useState<UserDTO[]>([]);
     const [isLoading, setIsLoading] = useState(true);
@@ -130,11 +133,25 @@ export default function CAHWs() {
                                     </div>
 
                                     <div className="mt-4 pt-4 border-t border-gray-100 flex gap-2">
-                                        <button className="flex-1 px-3 py-2 rounded-lg bg-green-50 text-green-700 hover:bg-green-100 transition-all font-medium text-sm flex items-center justify-center gap-2">
+                                        <button
+                                            type="button"
+                                            onClick={() => {
+                                                if (!cahw.phone) {
+                                                    toast.error('No phone number available.');
+                                                    return;
+                                                }
+                                                window.location.href = `tel:${cahw.phone}`;
+                                            }}
+                                            className="flex-1 px-3 py-2 rounded-lg bg-green-50 text-green-700 hover:bg-green-100 transition-all font-medium text-sm flex items-center justify-center gap-2"
+                                        >
                                             <Phone className="h-4 w-4" />
                                             Call
                                         </button>
-                                        <button className="flex-1 px-3 py-2 rounded-lg bg-blue-50 text-blue-700 hover:bg-blue-100 transition-all font-medium text-sm flex items-center justify-center gap-2">
+                                        <button
+                                            type="button"
+                                            onClick={() => navigate(`/veterinarian/messages?contact=${cahw.id}`)}
+                                            className="flex-1 px-3 py-2 rounded-lg bg-blue-50 text-blue-700 hover:bg-blue-100 transition-all font-medium text-sm flex items-center justify-center gap-2"
+                                        >
                                             <Mail className="h-4 w-4" />
                                             Message
                                         </button>

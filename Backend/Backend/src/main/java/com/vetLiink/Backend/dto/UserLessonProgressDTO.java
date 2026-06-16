@@ -20,6 +20,7 @@ public class UserLessonProgressDTO {
     private Boolean quizPassed;
     private Integer quizScore;
     private Integer stoppedAtSeconds;
+    private Boolean videoWatched;
     private java.time.LocalDateTime completedAt;
     private LocalDateTime updatedAt;
     private Double progressPercentage;

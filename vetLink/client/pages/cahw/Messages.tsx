@@ -252,12 +252,11 @@ export default function CAHWMessages() {
   }, [user?.id]);
 
   useEffect(() => {
-    const farmerId = searchParams.get('farmer');
-    if (farmerId) {
-      const farmerIdNum = parseInt(farmerId);
-      setSelectedChat(farmerIdNum);
-      loadDirectFarmerChat(farmerIdNum);
-      console.log('Auto-selected farmer:', farmerIdNum);
+    const contactId = searchParams.get('contact') || searchParams.get('farmer');
+    if (contactId) {
+      const contactIdNum = parseInt(contactId);
+      setSelectedChat(contactIdNum);
+      loadDirectFarmerChat(contactIdNum);
     }
   }, [searchParams]);
 

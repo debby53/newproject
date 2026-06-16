@@ -27,8 +27,17 @@ interface PlanFormData {
   duration: number;
   treatment: string;
   notes: string;
-  compliance: number;
 }
+
+const normalizePlanStatus = (status?: string) => (status || '').toUpperCase();
+const isActivePlan = (status?: string) => normalizePlanStatus(status) === 'ACTIVE';
+
+const formatPlanStatusLabel = (status?: string) => {
+  const normalized = normalizePlanStatus(status);
+  if (normalized === 'ACTIVE') return 'Active';
+  if (normalized === 'COMPLETED') return 'Completed';
+  return status || 'Unknown';
+};
 
 const ACTIVITY_TYPES: ActivityType[] = [
   { id: 'escalated-case', name: 'Escalated Case', icon: <AlertTriangle className="h-5 w-5" />, color: 'bg-red-100 text-red-700' },
@@ -68,7 +77,6 @@ export default function TreatmentPlans() {
     duration: 7,
     treatment: '',
     notes: '',
-    compliance: 85,
   });
 
   const getDaysInMonth = (date: Date) => {
@@ -249,25 +257,27 @@ export default function TreatmentPlans() {
   }, [user?.id]);
 
   const getStatusColor = (status: string) => {
-    switch (status) {
-      case 'active':
+    switch (normalizePlanStatus(status)) {
+      case 'ACTIVE':
         return 'bg-yellow-100 text-yellow-800 border-yellow-200';
-      case 'completed':
+      case 'COMPLETED':
         return 'bg-green-100 text-green-800 border-green-200';
       default:
         return 'bg-gray-100 text-gray-800 border-gray-200';
     }
   };
 
+  const activePlans = treatments.filter((plan) => isActivePlan(plan.status));
+
   const stats = [
     {
       label: t('activePlans'),
-      value: treatments.filter((t) => t.status === 'active').length,
+      value: activePlans.length,
       color: 'text-yellow-600',
     },
     {
       label: t('completed'),
-      value: treatments.filter((t) => t.status === 'completed').length,
+      value: treatments.filter((t) => normalizePlanStatus(t.status) === 'COMPLETED').length,
       color: 'text-green-600',
     },
     {
@@ -478,14 +488,13 @@ export default function TreatmentPlans() {
                                 <div className="flex items-center gap-2 mb-2">
                                   {activityType?.icon && <span className="text-lg">{activityType.icon}</span>}
                                   <p className="font-semibold text-sm text-foreground">{activityType?.name || plan.activityType}</p>
-                                  <span className={`text-xs font-semibold px-2 py-1 rounded-full ${plan.status === 'ACTIVE' ? 'bg-yellow-100 text-yellow-800' : 'bg-green-100 text-green-800'}`}>
-                                    {plan.status}
+                                  <span className={`text-xs font-semibold px-2 py-1 rounded-full ${normalizePlanStatus(plan.status) === 'ACTIVE' ? 'bg-yellow-100 text-yellow-800' : 'bg-green-100 text-green-800'}`}>
+                                    {formatPlanStatusLabel(plan.status)}
                                   </span>
                                 </div>
                                 <p className="text-sm text-foreground mb-2">{plan.treatment}</p>
                                 <div className="flex items-center justify-between text-xs text-muted-foreground">
                                   <span>Duration: {plan.duration} days</span>
-                                  <span>Compliance: {plan.compliance}%</span>
                                 </div>
                                 {plan.notes && <p className="text-xs text-muted-foreground mt-2 italic">Note: {plan.notes}</p>}
                                 {plan.farmer && plan.animal && (
@@ -596,10 +605,6 @@ export default function TreatmentPlans() {
                           toast.error('Please enter a valid duration');
                           return;
                         }
-                        if (formData.compliance == null || Number(formData.compliance) < 0 || Number(formData.compliance) > 100) {
-                          toast.error('Please enter a valid compliance percentage (0-100)');
-                          return;
-                        }
 
                         const newPlan = await treatmentPlanAPI.createTreatmentPlan({
                           caseId: selectedActivityType === 'escalated-case' ? Number(formData.caseId) : null,
@@ -607,7 +612,7 @@ export default function TreatmentPlans() {
                           treatment: formData.treatment,
                           notes: formData.notes || '',
                           duration: Number(formData.duration),
-                          compliance: Number(formData.compliance),
+                          compliance: 100,
                           status: 'ACTIVE',
                           activityType: selectedActivityType,
                           startDate: formData.startDate,
@@ -625,7 +630,6 @@ export default function TreatmentPlans() {
                           duration: 7,
                           treatment: '',
                           notes: '',
-                          compliance: 85,
                         });
 
                         // Reload plans
@@ -678,18 +682,6 @@ export default function TreatmentPlans() {
                         onChange={(e) => setFormData({ ...formData, duration: Number(e.target.value) })}
                         required
                         min={1}
-                        className="w-full px-4 py-2 border border-gray-300 rounded-lg focus:ring-2 focus:ring-primary focus:border-transparent"
-                      />
-                    </div>
-
-                    <div>
-                      <label className="block text-sm font-medium text-foreground mb-2">Compliance % *</label>
-                      <input
-                        type="number"
-                        value={formData.compliance}
-                        onChange={(e) => setFormData({ ...formData, compliance: Number(e.target.value) })}
-                        min={0}
-                        max={100}
                         className="w-full px-4 py-2 border border-gray-300 rounded-lg focus:ring-2 focus:ring-primary focus:border-transparent"
                       />
                     </div>
@@ -749,15 +741,15 @@ export default function TreatmentPlans() {
 
         {/* Treatment Plans List */}
         <div>
-          <h3 className="text-xl font-bold text-foreground mb-4">Active Treatment Plans</h3>
-          {treatments.length === 0 ? (
+          <h3 className="text-xl font-bold text-foreground mb-4">{t('activePlans')}</h3>
+          {activePlans.length === 0 ? (
             <div className="bg-white rounded-xl p-8 text-center border border-gray-100">
               <Heart className="h-12 w-12 text-gray-300 mx-auto mb-3" />
-              <p className="text-muted-foreground">No treatment plans created yet</p>
+              <p className="text-muted-foreground">No active plans yet</p>
             </div>
           ) : (
             <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
-              {treatments.map((treatment) => {
+              {activePlans.map((treatment) => {
                 const activity = ACTIVITY_TYPES.find((a) => a.id === treatment.activityType);
                 const activityName = activity?.name || 'Plan';
                 return (
@@ -775,16 +767,15 @@ export default function TreatmentPlans() {
                         <p className="text-xs text-primary font-medium mt-1">{activityName}</p>
                       </div>
                       <span className={`inline-flex items-center gap-1 px-2 py-1 rounded-full text-xs font-semibold border ${getStatusColor(treatment.status)}`}>
-                        {treatment.status.charAt(0).toUpperCase() + treatment.status.slice(1)}
+                        {formatPlanStatusLabel(treatment.status)}
                       </span>
                     </div>
                     <p className="text-sm text-muted-foreground mb-3 line-clamp-2">{treatment.treatment}</p>
-                    <div className="flex items-center gap-2 mb-3">
-                      <div className="flex-1 bg-gray-200 rounded-full h-2">
-                        <div className="bg-primary h-2 rounded-full" style={{ width: `${treatment.compliance}%` }}></div>
-                      </div>
-                      <span className="text-xs font-bold">{treatment.compliance}%</span>
-                    </div>
+                    {treatment.startDate && (
+                      <p className="text-xs text-muted-foreground mb-3">
+                        Starts: {String(treatment.startDate).split('T')[0]}
+                      </p>
+                    )}
                     <button
                       onClick={() => deleteTreatment(treatment.id)}
                       className="w-full px-3 py-1 text-xs font-medium text-red-600 hover:bg-red-50 rounded-lg transition-all"

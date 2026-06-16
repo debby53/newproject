@@ -1,4 +1,5 @@
 import { useState, useEffect, useRef } from 'react';
+import { useSearchParams } from 'react-router-dom';
 import SidebarLayout from '@/components/SidebarLayout';
 import CallModal from '@/components/CallModal';
 import { Send, Search, MessageSquare, X, Trash2, Edit2, Check, Phone, Video } from 'lucide-react';
@@ -19,6 +20,7 @@ interface Conversation {
 
 export default function Messages() {
   const { user } = useAuth();
+  const [searchParams] = useSearchParams();
   const [selectedChat, setSelectedChat] = useState<number | null>(null);
   const [messageText, setMessageText] = useState('');
   const [conversations, setConversations] = useState<Conversation[]>([]);
@@ -193,6 +195,14 @@ export default function Messages() {
       }
     };
   }, [user?.id]);
+
+  useEffect(() => {
+    const contactId = searchParams.get('contact');
+    if (contactId) {
+      const contactIdNum = parseInt(contactId);
+      setSelectedChat(contactIdNum);
+    }
+  }, [searchParams]);
 
   useEffect(() => {
     const loadConversation = async () => {

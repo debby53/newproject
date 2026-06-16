@@ -1,34 +1,25 @@
 import React, { useEffect, useMemo, useState } from 'react';
+import { useNavigate } from 'react-router-dom';
 import {
   Search,
   Filter,
   ShoppingBag,
   MapPin,
-  Pencil,
-  Trash2,
   Loader2,
   Plus,
-  Mail,
-  Phone,
-  CheckCircle2,
   Upload,
-  ShoppingCart,
+  MessageCircle,
+  Video,
+  Phone,
+  Mail,
+  UserCircle,
 } from 'lucide-react';
 import { toast } from 'sonner';
 
 import { useLanguage } from '@/lib/LanguageContext';
 import { useAuth } from '@/lib/AuthContext';
-import { marketAPI, userAPI, MarketListingDTO } from '@/lib/apiService';
-import {
-  AlertDialog,
-  AlertDialogAction,
-  AlertDialogCancel,
-  AlertDialogContent,
-  AlertDialogDescription,
-  AlertDialogFooter,
-  AlertDialogHeader,
-  AlertDialogTitle,
-} from '@/components/ui/alert-dialog';
+import { marketAPI, userAPI, callAPI, MarketListingDTO } from '@/lib/apiService';
+import CallModal from '@/components/CallModal';
 import {
   Dialog,
   DialogContent,
@@ -94,6 +85,7 @@ const calcTotal = (unitPrice: string, quantity: string) => {
 export const MarketListingsGrid: React.FC = () => {
   const { t } = useLanguage();
   const { user } = useAuth();
+  const navigate = useNavigate();
   const [viewMode, setViewMode] = useState<ViewMode>('all');
   const [filterType, setFilterType] = useState<string>('ALL');
   const [searchQuery, setSearchQuery] = useState('');
@@ -104,9 +96,9 @@ export const MarketListingsGrid: React.FC = () => {
   const [isFormOpen, setIsFormOpen] = useState(false);
   const [isSubmitting, setIsSubmitting] = useState(false);
   const [editingListing, setEditingListing] = useState<MarketListingDTO | null>(null);
-  const [listingToDelete, setListingToDelete] = useState<MarketListingDTO | null>(null);
-  const [listingToBuy, setListingToBuy] = useState<MarketListingDTO | null>(null);
-  const [buyQuantity, setBuyQuantity] = useState('1');
+  const [contactListing, setContactListing] = useState<MarketListingDTO | null>(null);
+  const [activeCall, setActiveCall] = useState<any>(null);
+  const [showCallModal, setShowCallModal] = useState(false);
   const [formState, setFormState] = useState<ListingFormState>(emptyForm());
   const [imageFile, setImageFile] = useState<File | null>(null);
   const [imagePreview, setImagePreview] = useState<string | null>(null);
@@ -274,7 +266,7 @@ export const MarketListingsGrid: React.FC = () => {
         toast.success('Listing updated');
       } else {
         await marketAPI.createListing(payload);
-        toast.success('Your item is now listed on the marketplace');
+        toast.success('Your item is now listed');
       }
 
       closeForm();
@@ -288,67 +280,49 @@ export const MarketListingsGrid: React.FC = () => {
     }
   };
 
-  const handlePurchase = async () => {
-    if (!listingToBuy?.id || !user?.id) return;
-
-    const qty = parseInt(buyQuantity, 10);
-    if (!qty || qty < 1) {
-      toast.error('Enter a valid quantity');
-      return;
-    }
-
-    const available = listingToBuy.quantityAvailable ?? 0;
-    if (qty > available) {
-      toast.error(`Only ${available} unit(s) available`);
-      return;
-    }
-
-    setIsSubmitting(true);
-    try {
-      const updated = await marketAPI.purchaseListing(listingToBuy.id, qty, user.id);
-      toast.success(
-        updated.status === 'SOLD'
-          ? `Purchase recorded. Listing is now sold out.`
-          : `Purchase recorded. ${updated.quantityAvailable} unit(s) left.`,
-      );
-      setListingToBuy(null);
-      setBuyQuantity('1');
-      await loadListings();
-    } catch (error) {
-      toast.error(error instanceof Error ? error.message : 'Purchase failed');
-    } finally {
-      setIsSubmitting(false);
+  const getMessagesPath = (sellerId?: number) => {
+    if (!sellerId) return null;
+    const query = `contact=${sellerId}`;
+    switch (user?.role) {
+      case 'farmer':
+        return `/farmer/messages?${query}`;
+      case 'cahw':
+        return `/cahw/messages?${query}`;
+      case 'veterinarian':
+        return `/veterinarian/messages?${query}`;
+      default:
+        return null;
     }
   };
 
-  const handleMarkSold = async (listing: MarketListingDTO) => {
-    if (!listing.id) return;
-    try {
-      await marketAPI.markAsSold(listing.id);
-      toast.success('Marked as sold');
-      await loadListings();
-    } catch (error) {
-      toast.error(error instanceof Error ? error.message : 'Failed to update listing');
+  const handleOpenMessages = (listing: MarketListingDTO) => {
+    const path = getMessagesPath(listing.sellerId);
+    if (path) {
+      setContactListing(null);
+      navigate(path);
+      return;
+    }
+    if (listing.sellerEmail) {
+      window.location.href = `mailto:${listing.sellerEmail}?subject=${encodeURIComponent(`Regarding: ${listing.title}`)}`;
+    } else if (listing.sellerPhone) {
+      window.location.href = `tel:${listing.sellerPhone}`;
+    } else {
+      toast.error('No contact method available for this seller.');
     }
   };
 
-  const handleDeleteListing = async () => {
-    if (!listingToDelete?.id) return;
-
-    setIsSubmitting(true);
-    setPageError('');
-
+  const handleStartVideoCall = async (listing: MarketListingDTO) => {
+    if (!listing.sellerId || !user?.id) {
+      toast.error('Unable to start video call.');
+      return;
+    }
     try {
-      await marketAPI.deleteListing(listingToDelete.id);
-      setListingToDelete(null);
-      toast.success('Listing removed');
-      await loadListings();
+      const call = await callAPI.initiateCall(listing.sellerId, 'video');
+      setActiveCall(call);
+      setShowCallModal(true);
+      setContactListing(null);
     } catch (error) {
-      const message = error instanceof Error ? error.message : 'Failed to delete listing';
-      setPageError(message);
-      toast.error(message);
-    } finally {
-      setIsSubmitting(false);
+      toast.error(error instanceof Error ? error.message : 'Failed to start video call');
     }
   };
 
@@ -390,8 +364,8 @@ export const MarketListingsGrid: React.FC = () => {
 
   const subtitle =
     user?.role === 'farmer'
-      ? 'Buy and sell livestock, milk, eggs, feed, and other farm products in your area.'
-      : 'Browse farm products and supplies listed by farmers and suppliers.';
+      ? 'List farm products and connect with buyers in your area.'
+      : 'Browse listings and contact sellers via message or video call.';
 
   return (
     <div className="max-w-7xl mx-auto p-6 space-y-8">
@@ -487,9 +461,6 @@ export const MarketListingsGrid: React.FC = () => {
             filteredListings.map((listing) => {
               const type = (listing.type as ListingType) || 'PRODUCE';
               const category = categoryConfig[type]?.label || listing.type;
-              const canManageListing =
-                Boolean(user?.id) &&
-                (user?.role === 'admin' || user?.id === listing.sellerId);
               const isOwnListing = user?.id === listing.sellerId;
               const hasImage = Boolean(listing.imageUrl?.trim());
               const isSold = listing.status === 'SOLD';
@@ -562,75 +533,16 @@ export const MarketListingsGrid: React.FC = () => {
                         </p>
                       </div>
 
-                      <div className="flex flex-col items-end gap-2">
-                        <div className="flex items-center gap-2">
-                          {canManageListing && listing.status === 'ACTIVE' && (
-                            <button
-                              type="button"
-                              onClick={() => handleMarkSold(listing)}
-                              className="inline-flex items-center gap-1 rounded-lg border border-green-200 px-2 py-1.5 text-xs font-medium text-green-700 hover:bg-green-50"
-                              title="Mark as sold"
-                            >
-                              <CheckCircle2 className="h-3.5 w-3.5" />
-                              Sold
-                            </button>
-                          )}
-                          {canManageListing && (
-                            <>
-                              <button
-                                type="button"
-                                onClick={() => openEditModal(listing)}
-                                className="inline-flex items-center justify-center rounded-lg border border-gray-200 px-2 py-1.5 text-sm text-gray-700 hover:bg-gray-50"
-                                title="Edit listing"
-                              >
-                                <Pencil className="h-4 w-4" />
-                              </button>
-                              <button
-                                type="button"
-                                onClick={() => setListingToDelete(listing)}
-                                className="inline-flex items-center justify-center rounded-lg border border-red-200 px-2 py-1.5 text-sm text-red-600 hover:bg-red-50"
-                                title="Delete listing"
-                              >
-                                <Trash2 className="h-4 w-4" />
-                              </button>
-                            </>
-                          )}
-                        </div>
-
-                        {!isOwnListing && listing.status === 'ACTIVE' && (listing.quantityAvailable ?? 0) > 0 && (
-                          <div className="flex flex-wrap gap-2 justify-end">
-                            <button
-                              type="button"
-                              onClick={() => {
-                                setListingToBuy(listing);
-                                setBuyQuantity('1');
-                              }}
-                              className="inline-flex items-center gap-1 px-3 py-1.5 bg-primary text-white text-xs font-medium rounded-lg hover:bg-primary/90"
-                            >
-                              <ShoppingCart className="h-3.5 w-3.5" />
-                              Buy
-                            </button>
-                            {listing.sellerPhone && (
-                              <a
-                                href={`tel:${listing.sellerPhone}`}
-                                className="inline-flex items-center gap-1 px-3 py-1.5 bg-green-600 text-white text-xs font-medium rounded-lg hover:bg-green-700"
-                              >
-                                <Phone className="h-3.5 w-3.5" />
-                                Call
-                              </a>
-                            )}
-                            {listing.sellerEmail && (
-                              <a
-                                href={`mailto:${listing.sellerEmail}?subject=${encodeURIComponent(`Interested in: ${listing.title}`)}`}
-                                className="inline-flex items-center gap-1 px-3 py-1.5 bg-gray-900 text-white text-xs font-medium rounded-lg hover:bg-gray-800"
-                              >
-                                <Mail className="h-3.5 w-3.5" />
-                                Email
-                              </a>
-                            )}
-                          </div>
-                        )}
-                      </div>
+                      {!isOwnListing && listing.sellerId && (
+                        <button
+                          type="button"
+                          onClick={() => setContactListing(listing)}
+                          className="inline-flex items-center gap-1.5 px-4 py-2 bg-primary text-white text-sm font-medium rounded-lg hover:bg-primary/90 transition-colors"
+                        >
+                          <UserCircle className="h-4 w-4" />
+                          {t('contactSeller') || 'Contact'}
+                        </button>
+                      )}
                     </div>
                   </div>
                 </div>
@@ -665,11 +577,11 @@ export const MarketListingsGrid: React.FC = () => {
       <Dialog open={isFormOpen} onOpenChange={(open) => !open && closeForm()}>
         <DialogContent className="sm:max-w-2xl max-h-[90vh] overflow-y-auto">
           <DialogHeader>
-            <DialogTitle>{editingListing ? 'Edit Listing' : 'Sell on Marketplace'}</DialogTitle>
+            <DialogTitle>{editingListing ? 'Edit Listing' : 'Post a Listing'}</DialogTitle>
             <DialogDescription>
               {user?.role === 'farmer'
-                ? 'List animals, milk, eggs, vegetables, or farm supplies for other farmers and buyers.'
-                : 'Create a listing that farmers and buyers can find in the marketplace.'}
+                ? 'List animals, milk, eggs, vegetables, or farm supplies for others to discover and contact you.'
+                : 'Create a listing that others can browse and contact you about.'}
             </DialogDescription>
           </DialogHeader>
 
@@ -822,69 +734,76 @@ export const MarketListingsGrid: React.FC = () => {
         </DialogContent>
       </Dialog>
 
-      <AlertDialog open={!!listingToBuy} onOpenChange={(open) => !open && setListingToBuy(null)}>
-        <AlertDialogContent>
-          <AlertDialogHeader>
-            <AlertDialogTitle>Buy {listingToBuy?.title}</AlertDialogTitle>
-            <AlertDialogDescription>
-              Unit price: {(Number(listingToBuy?.unitPrice) || 0).toLocaleString()} RWF.
-              {' '}{listingToBuy?.quantityAvailable ?? 0} unit(s) available.
-            </AlertDialogDescription>
-          </AlertDialogHeader>
-          <div className="py-2">
-            <label className="block text-sm font-medium text-gray-700 mb-1">How many do you want?</label>
-            <input
-              type="number"
-              min={1}
-              max={listingToBuy?.quantityAvailable ?? 1}
-              value={buyQuantity}
-              onChange={(e) => setBuyQuantity(e.target.value)}
-              className="w-full rounded-lg border border-gray-300 px-3 py-2"
-            />
-            <p className="text-sm font-semibold text-green-700 mt-3">
-              Total:{' '}
-              {(
-                (Number(listingToBuy?.unitPrice) || 0) * (parseInt(buyQuantity, 10) || 0)
-              ).toLocaleString()}{' '}
-              RWF
-            </p>
-          </div>
-          <AlertDialogFooter>
-            <AlertDialogCancel disabled={isSubmitting}>Cancel</AlertDialogCancel>
-            <AlertDialogAction
-              onClick={(e) => {
-                e.preventDefault();
-                void handlePurchase();
-              }}
-              className="bg-green-600 hover:bg-green-700"
-              disabled={isSubmitting}
-            >
-              {isSubmitting ? 'Processing...' : 'Confirm Purchase'}
-            </AlertDialogAction>
-          </AlertDialogFooter>
-        </AlertDialogContent>
-      </AlertDialog>
+      <Dialog open={!!contactListing} onOpenChange={(open) => !open && setContactListing(null)}>
+        <DialogContent className="sm:max-w-md">
+          <DialogHeader>
+            <DialogTitle>{t('contactSeller') || 'Contact Seller'}</DialogTitle>
+            <DialogDescription>
+              {t('contactSellerDesc') || 'Reach out about'} &ldquo;{contactListing?.title}&rdquo;
+            </DialogDescription>
+          </DialogHeader>
 
-      <AlertDialog open={!!listingToDelete} onOpenChange={(open) => !open && setListingToDelete(null)}>
-        <AlertDialogContent>
-          <AlertDialogHeader>
-            <AlertDialogTitle>Delete listing?</AlertDialogTitle>
-            <AlertDialogDescription>
-              This removes your listing from the marketplace.
-            </AlertDialogDescription>
-          </AlertDialogHeader>
-          <AlertDialogFooter>
-            <AlertDialogCancel disabled={isSubmitting}>Cancel</AlertDialogCancel>
-            <AlertDialogAction
-              onClick={handleDeleteListing}
-              className="bg-red-600 hover:bg-red-700"
-              disabled={isSubmitting}
+          <div className="space-y-4 py-2">
+            <div className="flex items-center gap-3 rounded-lg bg-green-50 p-4 border border-green-100">
+              <div className="flex h-12 w-12 items-center justify-center rounded-full bg-primary text-white text-lg font-bold">
+                {(contactListing?.sellerName || 'F').charAt(0).toUpperCase()}
+              </div>
+              <div>
+                <p className="font-semibold text-gray-900">{contactListing?.sellerName || 'Seller'}</p>
+                <p className="text-sm text-gray-500">{contactListing?.location || contactListing?.sellerSector || ''}</p>
+              </div>
+            </div>
+
+            {contactListing?.sellerPhone && (
+              <a
+                href={`tel:${contactListing.sellerPhone}`}
+                className="flex items-center gap-3 rounded-lg border border-gray-200 px-4 py-3 text-sm hover:bg-gray-50"
+              >
+                <Phone className="h-4 w-4 text-primary" />
+                <span>{contactListing.sellerPhone}</span>
+              </a>
+            )}
+            {contactListing?.sellerEmail && (
+              <a
+                href={`mailto:${contactListing.sellerEmail}?subject=${encodeURIComponent(`Regarding: ${contactListing.title}`)}`}
+                className="flex items-center gap-3 rounded-lg border border-gray-200 px-4 py-3 text-sm hover:bg-gray-50"
+              >
+                <Mail className="h-4 w-4 text-primary" />
+                <span className="truncate">{contactListing.sellerEmail}</span>
+              </a>
+            )}
+          </div>
+
+          <DialogFooter className="flex-col sm:flex-row gap-2">
+            <button
+              type="button"
+              onClick={() => contactListing && handleOpenMessages(contactListing)}
+              className="inline-flex flex-1 items-center justify-center gap-2 rounded-lg bg-primary px-4 py-2.5 text-sm font-semibold text-white hover:bg-primary/90"
             >
-              {isSubmitting ? 'Deleting...' : 'Delete'}
-            </AlertDialogAction>
-          </AlertDialogFooter>
-        </AlertDialogContent>
-      </AlertDialog>
+              <MessageCircle className="h-4 w-4" />
+              {t('sendMessage') || 'Message'}
+            </button>
+            <button
+              type="button"
+              onClick={() => contactListing && void handleStartVideoCall(contactListing)}
+              className="inline-flex flex-1 items-center justify-center gap-2 rounded-lg border border-primary px-4 py-2.5 text-sm font-semibold text-primary hover:bg-primary/5"
+            >
+              <Video className="h-4 w-4" />
+              {t('videoCall') || 'Video Call'}
+            </button>
+          </DialogFooter>
+        </DialogContent>
+      </Dialog>
+
+      <CallModal
+        isOpen={showCallModal}
+        callData={activeCall}
+        onClose={() => {
+          setShowCallModal(false);
+          setActiveCall(null);
+        }}
+        currentUserId={user?.id}
+      />
     </div>
   );
 };

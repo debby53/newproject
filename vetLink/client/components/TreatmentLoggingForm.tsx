@@ -1,6 +1,7 @@
 import React, { useState, useEffect, useRef } from 'react';
-import { animalAPI, AnimalDTO, caseAPI } from '@/lib/apiService';
+import { caseAPI, healthRecordAPI, CaseDTO } from '@/lib/apiService';
 import { useAuth } from '@/lib/AuthContext';
+import { isActiveCaseStatus } from '@/lib/caseUtils';
 import { toast } from 'sonner';
 
 const commonDrugs = [
@@ -16,7 +17,7 @@ export const TreatmentLoggingForm: React.FC = () => {
     const dropdownRef = useRef<HTMLDivElement>(null);
 
     const [formData, setFormData] = useState({
-        animalId: '',
+        caseId: '',
         diagnosis: '',
         drugName: '',
         batchNumber: '',
@@ -24,13 +25,14 @@ export const TreatmentLoggingForm: React.FC = () => {
         notes: ''
     });
 
-    const [animals, setAnimals] = useState<AnimalDTO[]>([]);
-    const [filteredAnimals, setFilteredAnimals] = useState<AnimalDTO[]>([]);
-    const [animalSearch, setAnimalSearch] = useState('');
-    const [showAnimalDropdown, setShowAnimalDropdown] = useState(false);
+    const [cases, setCases] = useState<CaseDTO[]>([]);
+    const [filteredCases, setFilteredCases] = useState<CaseDTO[]>([]);
+    const [caseSearch, setCaseSearch] = useState('');
+    const [showCaseDropdown, setShowCaseDropdown] = useState(false);
     const [suggestions, setSuggestions] = useState<string[]>([]);
     const [isOffline, setIsOffline] = useState(!navigator.onLine);
     const [isLoading, setIsLoading] = useState(false);
+    const [isSubmitting, setIsSubmitting] = useState(false);
 
     useEffect(() => {
         const handleStatusChange = () => {
@@ -45,14 +47,13 @@ export const TreatmentLoggingForm: React.FC = () => {
     }, []);
 
     useEffect(() => {
-        loadAnimals();
-    }, [user]);
+        loadCases();
+    }, [user?.id, user?.role]);
 
-    // Click outside handler to close dropdown
     useEffect(() => {
         const handleClickOutside = (event: MouseEvent) => {
             if (dropdownRef.current && !dropdownRef.current.contains(event.target as Node)) {
-                setShowAnimalDropdown(false);
+                setShowCaseDropdown(false);
             }
         };
 
@@ -60,68 +61,58 @@ export const TreatmentLoggingForm: React.FC = () => {
         return () => document.removeEventListener('mousedown', handleClickOutside);
     }, []);
 
-    const loadAnimals = async () => {
+    const loadCases = async () => {
         if (!user?.id) return;
         setIsLoading(true);
         try {
-            let animalsData: AnimalDTO[] = [];
+            let casesData: CaseDTO[] = [];
 
-            // For farmers, load their own animals
-            if (user.role === 'FARMER') {
-                animalsData = await animalAPI.getAnimalsByFarmerId(user.id);
-            } else if (user.role === 'CAHW') {
-                // For CAHW, load animals from cases in their sector
-                try {
-                    const cases = await caseAPI.getCasesByCAHWLocation(user.id);
-                    const animalIds = new Set<number>();
-                    const animalPromises = cases
-                        .filter(c => c.animalId && !animalIds.has(c.animalId))
-                        .map(c => {
-                            animalIds.add(c.animalId);
-                            return animalAPI.getAnimalById(c.animalId);
-                        });
-                    animalsData = await Promise.all(animalPromises);
-                } catch (err) {
-                    console.warn('Could not load animals from cases, trying farmer animals:', err);
-                    // Fallback: try loading as if they were a farmer
-                    animalsData = await animalAPI.getAnimalsByFarmerId(user.id);
-                }
+            if (user.role === 'farmer') {
+                casesData = await caseAPI.getCasesByFarmerId(user.id);
+            } else if (user.role === 'cahw') {
+                casesData = await caseAPI.getCasesByCAHWLocation(user.id);
             } else {
-                // For other roles (Veterinarian, Admin), try loading by farmer ID
-                animalsData = await animalAPI.getAnimalsByFarmerId(user.id);
+                casesData = await caseAPI.getAllCases();
             }
 
-            setAnimals(animalsData);
-            setFilteredAnimals(animalsData);
+            const activeCases = (casesData || []).filter((c) => isActiveCaseStatus(c.status));
+            setCases(activeCases);
+            setFilteredCases(activeCases);
         } catch (err: any) {
-            console.error('Error loading animals:', err);
-            toast.error('Failed to load animals. Please try again.');
+            console.error('Error loading cases:', err);
+            toast.error('Failed to load cases. Please try again.');
         } finally {
             setIsLoading(false);
         }
     };
 
-    const handleAnimalSearch = (value: string) => {
-        setAnimalSearch(value);
-        setShowAnimalDropdown(true);
+    const handleCaseSearch = (value: string) => {
+        setCaseSearch(value);
+        setShowCaseDropdown(true);
 
         if (value.trim() === '') {
-            setFilteredAnimals(animals);
+            setFilteredCases(cases);
         } else {
-            const filtered = animals.filter(animal =>
-                animal.name.toLowerCase().includes(value.toLowerCase()) ||
-                animal.type.toLowerCase().includes(value.toLowerCase()) ||
-                (animal.id?.toString() || '').includes(value)
+            const query = value.toLowerCase();
+            const filtered = cases.filter((caseItem) =>
+                (caseItem.title || '').toLowerCase().includes(query) ||
+                (caseItem.animalName || '').toLowerCase().includes(query) ||
+                (caseItem.farmerName || '').toLowerCase().includes(query) ||
+                (caseItem.id?.toString() || '').includes(query)
             );
-            setFilteredAnimals(filtered);
+            setFilteredCases(filtered);
         }
     };
 
-    const selectAnimal = (animal: AnimalDTO) => {
-        setFormData({ ...formData, animalId: animal.id?.toString() || '' });
-        setAnimalSearch(`${animal.name} (${animal.type})`);
-        setShowAnimalDropdown(false);
+    const selectCase = (caseItem: CaseDTO) => {
+        setFormData({ ...formData, caseId: caseItem.id?.toString() || '' });
+        setCaseSearch(
+            `#${caseItem.id} - ${caseItem.animalName || 'Unknown animal'} (${caseItem.farmerName || 'Farmer'})`
+        );
+        setShowCaseDropdown(false);
     };
+
+    const selectedCase = cases.find((c) => c.id?.toString() === formData.caseId);
 
     const handleDrugInput = (e: React.ChangeEvent<HTMLInputElement>) => {
         const val = e.target.value;
@@ -142,26 +133,54 @@ export const TreatmentLoggingForm: React.FC = () => {
     const handleSubmit = async (e: React.FormEvent) => {
         e.preventDefault();
 
-        if (!formData.animalId) {
-            toast.error('Please select an animal');
+        if (!formData.caseId || !selectedCase) {
+            toast.error('Please select a case');
             return;
         }
 
+        const treatmentSummary = [
+            `Drug: ${formData.drugName}`,
+            `Batch: ${formData.batchNumber}`,
+            `Dosage: ${formData.dosage} ml`,
+            formData.notes ? `Notes: ${formData.notes}` : '',
+        ].filter(Boolean).join('. ');
+
         if (isOffline) {
-            // Save to LocalStorage
             const pending = JSON.parse(localStorage.getItem('pendingTreatments') || '[]');
-            pending.push({ ...formData, timestamp: new Date().toISOString() });
+            pending.push({ ...formData, caseId: formData.caseId, timestamp: new Date().toISOString() });
             localStorage.setItem('pendingTreatments', JSON.stringify(pending));
             toast.warning("Offline mode: Treatment saved locally. Will sync when online.");
         } else {
-            // API Call
-            console.log("Submitting to API", formData);
-            toast.success("Treatment logged successfully!");
+            setIsSubmitting(true);
+            try {
+                await caseAPI.updateCase(Number(formData.caseId), {
+                    ...selectedCase,
+                    diagnosis: formData.diagnosis,
+                    treatment: treatmentSummary,
+                });
+
+                if (selectedCase.animalId) {
+                    await healthRecordAPI.createHealthRecord({
+                        animalId: selectedCase.animalId,
+                        recordType: 'TREATMENT',
+                        details: treatmentSummary,
+                        diagnosis: formData.diagnosis,
+                        treatment: `${formData.drugName} (${formData.dosage} ml)`,
+                    });
+                }
+
+                toast.success("Treatment logged successfully!");
+            } catch (err: any) {
+                toast.error(err?.message || 'Failed to log treatment');
+                setIsSubmitting(false);
+                return;
+            } finally {
+                setIsSubmitting(false);
+            }
         }
 
-        // Reset
-        setFormData({ animalId: '', diagnosis: '', drugName: '', batchNumber: '', dosage: '', notes: '' });
-        setAnimalSearch('');
+        setFormData({ caseId: '', diagnosis: '', drugName: '', batchNumber: '', dosage: '', notes: '' });
+        setCaseSearch('');
     };
 
     return (
@@ -180,66 +199,61 @@ export const TreatmentLoggingForm: React.FC = () => {
                         </span>
                     )}
                 </h2>
-                <p className="text-muted-foreground mt-2">Record animal treatment details for tracking and compliance</p>
+                <p className="text-muted-foreground mt-2">Select a case and record treatment details</p>
             </div>
 
             <form onSubmit={handleSubmit} className="space-y-5">
-                {/* Animal Selection */}
                 <div className="relative" ref={dropdownRef}>
                     <label className="block text-sm font-semibold text-foreground mb-2">
-                        Select Animal <span className="text-destructive">*</span>
+                        Select Case <span className="text-destructive">*</span>
                     </label>
                     <div className="relative">
                         <input
                             type="text"
-                            value={animalSearch}
-                            onChange={(e) => handleAnimalSearch(e.target.value)}
-                            onFocus={() => setShowAnimalDropdown(true)}
-                            placeholder="Search by name, type, or ID..."
+                            value={caseSearch}
+                            onChange={(e) => handleCaseSearch(e.target.value)}
+                            onFocus={() => setShowCaseDropdown(true)}
+                            placeholder="Search by case ID, animal, or farmer..."
                             className="w-full px-4 py-3 border-2 border-gray-200 rounded-lg focus:border-primary focus:ring-2 focus:ring-primary/20 outline-none transition-all"
-                            required={!formData.animalId}
+                            required={!formData.caseId}
                         />
-                        <div className="absolute right-3 top-1/2 -translate-y-1/2 pointer-events-none">
-                            <svg className="h-5 w-5 text-muted-foreground" fill="none" viewBox="0 0 24 24" stroke="currentColor">
-                                <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M19 9l-7 7-7-7" />
-                            </svg>
-                        </div>
                     </div>
 
-                    {showAnimalDropdown && (
+                    {showCaseDropdown && (
                         <div className="absolute z-20 w-full mt-2 bg-white border-2 border-gray-200 rounded-lg shadow-lg max-h-60 overflow-y-auto">
                             {isLoading ? (
-                                <div className="p-4 text-center text-muted-foreground">Loading animals...</div>
-                            ) : filteredAnimals.length > 0 ? (
-                                filteredAnimals.map((animal) => (
+                                <div className="p-4 text-center text-muted-foreground">Loading cases...</div>
+                            ) : filteredCases.length > 0 ? (
+                                filteredCases.map((caseItem) => (
                                     <div
-                                        key={animal.id}
-                                        onClick={() => selectAnimal(animal)}
+                                        key={caseItem.id}
+                                        onClick={() => selectCase(caseItem)}
                                         className="px-4 py-3 hover:bg-primary/5 cursor-pointer border-b border-gray-100 last:border-0 transition-colors"
                                     >
                                         <div className="flex items-center justify-between">
                                             <div>
-                                                <p className="font-semibold text-foreground">{animal.name}</p>
+                                                <p className="font-semibold text-foreground">
+                                                    Case #{caseItem.id} - {caseItem.animalName || 'Unknown animal'}
+                                                </p>
                                                 <p className="text-sm text-muted-foreground">
-                                                    {animal.type} • {animal.breed} • {animal.age} years
+                                                    {caseItem.farmerName || 'Farmer'} • {caseItem.caseType || caseItem.title}
                                                 </p>
                                             </div>
                                             <span className="text-xs font-medium text-primary bg-primary/10 px-2 py-1 rounded">
-                                                ID: {animal.id}
+                                                {caseItem.status}
                                             </span>
                                         </div>
                                     </div>
                                 ))
                             ) : (
                                 <div className="p-4 text-center text-muted-foreground">
-                                    No animals found. {animalSearch && 'Try a different search.'}
+                                    No active cases found.
                                 </div>
                             )}
                         </div>
                     )}
                 </div>
 
-                {/* Diagnosis */}
                 <div>
                     <label className="block text-sm font-semibold text-foreground mb-2">
                         Diagnosis <span className="text-destructive">*</span>
@@ -255,7 +269,6 @@ export const TreatmentLoggingForm: React.FC = () => {
                     </select>
                 </div>
 
-                {/* Drug Administered */}
                 <div className="relative">
                     <label className="block text-sm font-semibold text-foreground mb-2">
                         Drug Administered <span className="text-destructive">*</span>
@@ -283,7 +296,6 @@ export const TreatmentLoggingForm: React.FC = () => {
                     )}
                 </div>
 
-                {/* Batch Number and Dosage */}
                 <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
                     <div>
                         <label className="block text-sm font-semibold text-foreground mb-2">
@@ -314,7 +326,6 @@ export const TreatmentLoggingForm: React.FC = () => {
                     </div>
                 </div>
 
-                {/* Notes (Optional) */}
                 <div>
                     <label className="block text-sm font-semibold text-foreground mb-2">
                         Additional Notes
@@ -328,15 +339,12 @@ export const TreatmentLoggingForm: React.FC = () => {
                     />
                 </div>
 
-                {/* Submit Button */}
                 <button
                     type="submit"
-                    className="w-full bg-primary hover:bg-primary/90 text-white font-semibold py-4 rounded-lg transition-all shadow-md hover:shadow-lg flex items-center justify-center gap-2"
+                    disabled={isSubmitting}
+                    className="w-full bg-primary hover:bg-primary/90 text-white font-semibold py-4 rounded-lg transition-all shadow-md hover:shadow-lg flex items-center justify-center gap-2 disabled:opacity-50"
                 >
-                    <svg className="h-5 w-5" fill="none" viewBox="0 0 24 24" stroke="currentColor">
-                        <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M5 13l4 4L19 7" />
-                    </svg>
-                    Record Treatment
+                    {isSubmitting ? 'Saving...' : 'Record Treatment'}
                 </button>
             </form>
         </div>

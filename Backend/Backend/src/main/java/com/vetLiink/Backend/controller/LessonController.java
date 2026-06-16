@@ -257,6 +257,15 @@ public class LessonController {
             @PathVariable Long lessonId) {
         return ResponseEntity.ok(lessonService.markLessonResourcesComplete(enrollmentId, lessonId));
     }
+
+    @PostMapping("/enrollments/{enrollmentId}/lessons/{lessonId}/video-progress")
+    public ResponseEntity<UserLessonProgressDTO> updateVideoProgress(
+            @PathVariable Long enrollmentId,
+            @PathVariable Long lessonId,
+            @RequestBody(required = false) Map<String, Integer> body) {
+        Integer watchedSeconds = (body != null) ? body.get("watchedSeconds") : null;
+        return ResponseEntity.ok(lessonService.updateVideoProgress(enrollmentId, lessonId, watchedSeconds));
+    }
     
     // Check if enrollment is complete and eligible for certificate
     @GetMapping("/enrollments/{enrollmentId}/check-completion")

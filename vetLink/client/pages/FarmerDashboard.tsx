@@ -29,7 +29,6 @@ export default function FarmerDashboard() {
   const { user } = useAuth();
   const { t } = useLanguage();
   const navigate = useNavigate();
-  const [showNewCase, setShowNewCase] = useState(false);
   const [cases, setCases] = useState<CaseDTO[]>([]);
   const [animals, setAnimals] = useState<AnimalDTO[]>([]);
   const [stats, setStats] = useState({
@@ -176,7 +175,7 @@ export default function FarmerDashboard() {
             <div className="p-6 border-b border-gray-100 flex items-center justify-between">
               <h2 className="text-lg font-bold text-foreground">{t('recentCases')}</h2>
               <button
-                onClick={() => setShowNewCase(true)}
+                onClick={() => navigate('/farmer/cases/new')}
                 className="inline-flex items-center gap-2 px-4 py-2 rounded-lg bg-primary text-white font-medium hover:bg-primary/90 transition-all text-sm"
               >
                 <Plus className="h-5 w-5" />

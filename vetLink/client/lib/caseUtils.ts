@@ -2,7 +2,6 @@ import { parseDate, isValidDate } from '@/lib/dateUtils';
 
 export const CASE_STATUS_FILTERS = [
   'OPEN',
-  'ASSIGNED',
   'RECEIVED',
   'IN_PROGRESS',
   'COMPLETED',
@@ -32,15 +31,21 @@ export function isActiveCaseStatus(status?: string): boolean {
 
 export function matchesCaseStatusFilter(caseStatus?: string, filter?: string): boolean {
   if (!filter || filter === 'all') return true;
-  return normalizeCaseStatus(caseStatus) === normalizeCaseStatus(filter);
+  const normalizedCase = normalizeCaseStatus(caseStatus);
+  const normalizedFilter = normalizeCaseStatus(filter);
+  if (normalizedFilter === 'RECEIVED') {
+    return normalizedCase === 'RECEIVED' || normalizedCase === 'ASSIGNED';
+  }
+  return normalizedCase === normalizedFilter;
 }
 
 export function getCaseStatusDisplay(status?: string) {
-  switch (normalizeCaseStatus(status)) {
+  const normalized = normalizeCaseStatus(status);
+  const displayStatus = normalized === 'ASSIGNED' ? 'RECEIVED' : normalized;
+
+  switch (displayStatus) {
     case 'OPEN':
       return { label: 'Open', className: 'bg-yellow-100 text-yellow-800' };
-    case 'ASSIGNED':
-      return { label: 'Assigned', className: 'bg-purple-100 text-purple-800' };
     case 'RECEIVED':
       return { label: 'Received', className: 'bg-indigo-100 text-indigo-800' };
     case 'IN_PROGRESS':
@@ -117,7 +122,7 @@ export function buildMonthlyTrendData(
 export function countCasesByStatus<T extends { status?: string }>(cases: T[]) {
   const counts: Record<string, number> = { all: cases.length };
   CASE_STATUS_FILTERS.forEach((status) => {
-    counts[status] = cases.filter((c) => normalizeCaseStatus(c.status) === status).length;
+    counts[status] = cases.filter((c) => matchesCaseStatusFilter(c.status, status)).length;
   });
   return counts;
 }

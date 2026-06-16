@@ -503,7 +503,7 @@ export default function Reports() {
       } else if (format === 'excel') {
         exportToExcel(data, headers, fileName, reportType, reportTitle);
       } else if (format === 'pdf') {
-        exportToPDF(data, headers, fileName, reportType, reportTitle);
+        await exportToPDF(data, headers, fileName, reportType, reportTitle);
       }
 
       toast.success(`${reportTitle} ${t('generatedSuccessfully')}`);
@@ -552,9 +552,13 @@ export default function Reports() {
   const exportToCSV = (data: any[], headers: string[], fileName: string, reportType: string, reportTitle: string) => {
     let csvContent = '';
 
-    // Add Metadata Header
     const date = new Date().toLocaleString();
-    const metadata = `${t('reportTitle')}:,${reportTitle}\n${t('generatedOn')}:,"${date}"\n\n`;
+    const metadata = [
+      'VetLink Report',
+      `${t('reportTitle')}: ${reportTitle}`,
+      `${t('generatedOn')}: "${date}"`,
+      '',
+    ].join('\n');
 
     if (reportType === 'users') {
       csvContent = metadata + [
@@ -603,33 +607,145 @@ export default function Reports() {
     exportToCSV(data, headers, fileName, reportType, reportTitle);
   };
 
-  const exportToPDF = (data: any[], headers: string[], fileName: string, reportType: string, reportTitle: string) => {
-    const doc = new jsPDF();
+  const loadLogoDataUrl = async (): Promise<string | null> => {
+    try {
+      const response = await fetch('/logo.png');
+      if (!response.ok) return null;
+      const blob = await response.blob();
+      return await new Promise((resolve) => {
+        const reader = new FileReader();
+        reader.onloadend = () => resolve(typeof reader.result === 'string' ? reader.result : null);
+        reader.readAsDataURL(blob);
+      });
+    } catch {
+      return null;
+    }
+  };
+
+  const formatPdfLocation = (value?: string) => {
+    if (!value) return t('na');
+    return value.replace(/_/g, ' ').replace(/\s+/g, ' ').trim();
+  };
+
+  const getPdfOrientation = (reportType: string): 'portrait' | 'landscape' => {
+    if (reportType === 'users' || reportType === 'cases') return 'landscape';
+    return 'portrait';
+  };
+
+  const getPdfColumnStyles = (reportType: string, tableWidth: number) => {
+    if (reportType === 'users') {
+      const widths: Array<{ ratio: number; halign?: 'left' | 'center' | 'right'; overflow?: 'linebreak' | 'ellipsize' }> = [
+        { ratio: 0.05, halign: 'center' },
+        { ratio: 0.1, overflow: 'linebreak' },
+        { ratio: 0.16 },
+        { ratio: 0.11 },
+        { ratio: 0.09 },
+        { ratio: 0.08 },
+        { ratio: 0.09 },
+        { ratio: 0.13, overflow: 'linebreak' },
+        { ratio: 0.11, overflow: 'linebreak' },
+        { ratio: 0.08, halign: 'center' },
+      ];
+      return Object.fromEntries(
+        widths.map((col, index) => [
+          index,
+          {
+            cellWidth: tableWidth * col.ratio,
+            halign: col.halign || 'left',
+            overflow: col.overflow || 'ellipsize',
+          },
+        ])
+      );
+    }
+
+    if (reportType === 'cases') {
+      const widths = [0.14, 0.09, 0.11, 0.1, 0.1, 0.14, 0.09, 0.07, 0.16];
+      return Object.fromEntries(
+        widths.map((ratio, index) => [
+          index,
+          { cellWidth: tableWidth * ratio, overflow: 'linebreak' as const },
+        ])
+      );
+    }
+
+    if (reportType === 'analytics') {
+      const colCount = 7;
+      const colWidth = tableWidth / colCount;
+      return Object.fromEntries(
+        Array.from({ length: colCount }, (_, index) => [
+          index,
+          { cellWidth: colWidth, halign: 'center' as const },
+        ])
+      );
+    }
+
+    return {};
+  };
+
+  const drawPdfBranding = (doc: jsPDF, logoDataUrl: string | null, reportTitle: string, date: string) => {
+    const pageWidth = doc.internal.pageSize.getWidth();
+
+    doc.setFillColor(16, 185, 129);
+    doc.rect(0, 0, pageWidth, 36, 'F');
+
+    if (logoDataUrl) {
+      doc.addImage(logoDataUrl, 'PNG', 14, 8, 20, 20);
+    } else {
+      doc.setFillColor(255, 255, 255);
+      doc.circle(24, 18, 8, 'F');
+      doc.setTextColor(16, 185, 129);
+      doc.setFontSize(10);
+      doc.setFont('helvetica', 'bold');
+      doc.text('VL', 21.5, 20);
+    }
+
+    doc.setTextColor(255, 255, 255);
+    doc.setFontSize(16);
+    doc.setFont('helvetica', 'bold');
+    doc.text('VetLink', logoDataUrl ? 38 : 14, 16);
+
+    doc.setFontSize(9);
+    doc.setFont('helvetica', 'normal');
+    doc.text('Veterinary Link Platform', logoDataUrl ? 38 : 14, 23);
+
+    doc.setFontSize(8);
+    doc.text(`${t('generatedOn')}: ${date}`, pageWidth - 14, 23, { align: 'right' });
+
+    doc.setTextColor(17, 24, 39);
+    doc.setFontSize(14);
+    doc.setFont('helvetica', 'bold');
+    doc.text(reportTitle, 14, 48);
+
+    doc.setDrawColor(229, 231, 235);
+    doc.setLineWidth(0.4);
+    doc.line(14, 52, pageWidth - 14, 52);
+
+    return 58;
+  };
+
+  const exportToPDF = async (data: any[], headers: string[], fileName: string, reportType: string, reportTitle: string) => {
+    const orientation = getPdfOrientation(reportType);
+    const doc = new jsPDF({ orientation, unit: 'mm', format: 'a4' });
     const date = new Date().toLocaleString();
-
-    // Add Title
-    doc.setFontSize(18);
-    doc.text(reportTitle, 14, 22);
-
-    // Add Generation Date
-    doc.setFontSize(11);
-    doc.setTextColor(100);
-    doc.text(`${t('generatedOn')}: ${date}`, 14, 30);
+    const logoDataUrl = await loadLogoDataUrl();
+    const startY = drawPdfBranding(doc, logoDataUrl, reportTitle, date);
+    const pageWidth = doc.internal.pageSize.getWidth();
+    const tableWidth = pageWidth - 28;
 
     let tableRows: any[] = [];
 
     if (reportType === 'users') {
       tableRows = data.map((u: any) => [
         u.id,
-        u.name,
-        u.email,
-        u.phone || t('na'),
+        u.name || t('na'),
+        u.email || t('na'),
+        u.phone || u.phoneNumber || t('na'),
         getRoleLabel(u.role),
         getStatusLabel(u.status || (u.active ? 'ACTIVE' : 'INACTIVE')),
         u.locationName || t('na'),
-        u.sector || t('na'),
-        u.district || t('na'),
-        formatDate(u.createdAt || u.joinDate) || t('na')
+        formatPdfLocation(u.sector),
+        formatPdfLocation(u.district),
+        formatDate(u.createdAt || u.joinDate) || t('na'),
       ]);
     } else if (reportType === 'cases') {
       tableRows = data.map((c: any) => [
@@ -641,7 +757,7 @@ export default function Reports() {
         getVeterinarianDisplay(c),
         getStatusLabel(c.status),
         c.isEscalated ? t('yes') : t('no'),
-        formatDate(c.createdAt)
+        formatDate(c.createdAt),
       ]);
     } else if (reportType === 'analytics') {
       tableRows = [Object.values(data[0])];
@@ -650,10 +766,51 @@ export default function Reports() {
     autoTable(doc, {
       head: [headers],
       body: tableRows,
-      startY: 35,
-      theme: 'grid',
-      styles: { fontSize: 8 },
-      headStyles: { fillColor: [16, 185, 129] }, // Primary color
+      startY,
+      theme: 'striped',
+      tableWidth,
+      columnStyles: getPdfColumnStyles(reportType, tableWidth),
+      styles: {
+        fontSize: reportType === 'users' ? 9 : reportType === 'cases' ? 8 : 10,
+        cellPadding: { top: 4, right: 3, bottom: 4, left: 3 },
+        textColor: [31, 41, 55],
+        lineColor: [229, 231, 235],
+        lineWidth: 0.1,
+        overflow: 'linebreak',
+        valign: 'middle',
+        minCellHeight: 10,
+      },
+      headStyles: {
+        fillColor: [16, 185, 129],
+        textColor: [255, 255, 255],
+        fontStyle: 'bold',
+        halign: 'left',
+        valign: 'middle',
+        fontSize: reportType === 'users' ? 9 : 10,
+        minCellHeight: 12,
+        cellPadding: { top: 5, right: 3, bottom: 5, left: 3 },
+      },
+      bodyStyles: {
+        valign: 'middle',
+      },
+      alternateRowStyles: { fillColor: [240, 253, 250] },
+      margin: { top: startY, left: 14, right: 14, bottom: 16 },
+      showHead: 'everyPage',
+      rowPageBreak: 'avoid',
+      didDrawPage: (hookData) => {
+        const pageCount = doc.getNumberOfPages();
+        const currentPageWidth = doc.internal.pageSize.getWidth();
+        const pageHeight = doc.internal.pageSize.getHeight();
+        doc.setFontSize(8);
+        doc.setTextColor(107, 114, 128);
+        doc.text(`VetLink — ${reportTitle}`, 14, pageHeight - 8);
+        doc.text(
+          `Page ${hookData.pageNumber} of ${pageCount}`,
+          currentPageWidth - 14,
+          pageHeight - 8,
+          { align: 'right' }
+        );
+      },
     });
 
     doc.save(`${fileName}.pdf`);

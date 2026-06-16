@@ -268,12 +268,11 @@ export default function FarmerMessages() {
   }, [user?.id]);
 
   useEffect(() => {
-    const cahwId = searchParams.get('cahw');
-    if (cahwId) {
-      const cahwIdNum = parseInt(cahwId);
-      setSelectedChat(cahwIdNum);
-      loadDirectCAHWChat(cahwIdNum);
-      console.log('Auto-selected CAHW:', cahwIdNum);
+    const contactId = searchParams.get('contact') || searchParams.get('cahw');
+    if (contactId) {
+      const contactIdNum = parseInt(contactId);
+      setSelectedChat(contactIdNum);
+      loadDirectCAHWChat(contactIdNum);
     }
   }, [searchParams]);
 

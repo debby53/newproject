@@ -87,6 +87,14 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
       }
 
       const data = await response.json();
+
+      if (data.requiresApproval || (data.status && data.status !== 'ACTIVE' && data.role !== 'admin')) {
+        throw new Error(
+          data.message ||
+          'Your account is pending administrator approval. You will receive an email once your account has been approved.'
+        );
+      }
+
       const newUser: User = {
         id: Number(data.userId || data.id),
         name: data.name || email.split('@')[0],
@@ -138,6 +146,14 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
       }
 
       const data = await response.json();
+
+      if (data.requiresApproval || (data.status && data.status !== 'ACTIVE')) {
+        throw new Error(
+          data.message ||
+          'Your account is pending administrator approval. You will receive an email once your account has been approved.'
+        );
+      }
+
       const newUser: User = {
         id: Number(data.userId || data.id),
         name: data.name || phone || 'User',

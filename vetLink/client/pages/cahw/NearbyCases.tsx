@@ -78,19 +78,6 @@ export default function NearbyCases() {
     }
   };
 
-  const handleMarkAsInProgress = async (caseId: number) => {
-    try {
-      const updatedCase = await caseAPI.updateCase(caseId, { status: "IN_PROGRESS" });
-      updateCaseInList(caseId, {
-        status: updatedCase.status,
-        lastUpdated: formatDate(updatedCase.updatedAt || updatedCase.createdAt),
-      });
-      toast.success("Case marked as in progress - farmer notified");
-    } catch (err: any) {
-      toast.error(err.message || "Failed to update case status");
-    }
-  };
-
   const handleMarkAsCompleted = async (caseId: number) => {
     setSelectedCaseForModal(caseId);
     setShowCompletionModal(true);
@@ -393,15 +380,6 @@ export default function NearbyCases() {
                         >
                           <CheckCircle className="h-4 w-4" />
                           Mark Received
-                        </button>
-                      )}
-                      {normalizeCaseStatus(caseItem.status) === 'RECEIVED' && (
-                        <button
-                          onClick={() => handleMarkAsInProgress(caseItem.id)}
-                          className="flex items-center justify-center gap-2 px-4 py-2 bg-indigo-50 hover:bg-indigo-100 text-indigo-600 rounded-lg font-medium transition-all flex-1 min-w-[150px]"
-                        >
-                          <CheckCircle className="h-4 w-4" />
-                          Start Treatment
                         </button>
                       )}
                       {['OPEN', 'RECEIVED', 'IN_PROGRESS'].includes(normalizeCaseStatus(caseItem.status)) && (

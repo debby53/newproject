@@ -199,7 +199,7 @@ export default function CAHWDashboard() {
                             )}
                           </div>
                           <p className="text-sm text-muted-foreground mt-1">
-                            {module.category} ù {module.duration}
+                            {module.category} ? {module.duration}
                           </p>
                         </div>
                         <span className="text-sm font-bold text-primary">{module.progress}%</span>

@@ -31,4 +31,5 @@ public class LessonProgressDTO {
     private Boolean hasMandatoryResources;
     private Boolean quizRequired;
     private Boolean availableToComplete;
+    private Boolean videoWatched;
 }

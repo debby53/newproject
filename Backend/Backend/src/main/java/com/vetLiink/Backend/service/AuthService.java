@@ -54,6 +54,8 @@ public class AuthService {
         }
 
         User foundUser = user.get();
+        ensureLoginAllowed(foundUser);
+
         // Use identifier (email or phone) for token generation
         String tokenSubject = foundUser.getEmail() != null ? foundUser.getEmail() : foundUser.getPhoneNumber();
         String token = jwtTokenProvider.generateToken(tokenSubject, foundUser.getRole().toString());
@@ -74,9 +76,11 @@ public class AuthService {
 
     public void initiateOtpLogin(String phoneNumber) {
         String normalizedPhone = ValidationUtils.normalizePhoneForStorage(phoneNumber);
-        if (userRepository.findByPhoneNumber(normalizedPhone).isEmpty()) {
+        Optional<User> userOpt = userRepository.findByPhoneNumber(normalizedPhone);
+        if (userOpt.isEmpty()) {
             throw new RuntimeException("Account not found with this phone number");
         }
+        ensureLoginAllowed(userOpt.get());
         otpService.generateOtp(normalizedPhone);
     }
 
@@ -91,7 +95,7 @@ public class AuthService {
 
         if (user.isPresent()) {
             finalUser = user.get();
-            // Allow all roles to login via OTP if they have a phone number
+            ensureLoginAllowed(finalUser);
         } else {
             throw new RuntimeException("Account not found. Please sign up first.");
         }
@@ -209,4 +213,25 @@ public class AuthService {
                 .message(message)
                 .requiresApproval(requiresApproval)
                 .build();
-    }}
+    }
+
+    private void ensureLoginAllowed(User user) {
+        if (user.getRole() == User.UserRole.ADMIN) {
+            return;
+        }
+        if (user.getStatus() == UserStatus.ACTIVE) {
+            return;
+        }
+        if (user.getStatus() == UserStatus.PENDING_VERIFICATION) {
+            throw new RuntimeException(
+                "Your account is pending administrator approval. You will receive an email once your account has been approved."
+            );
+        }
+        if (user.getStatus() == UserStatus.TRAINING_REQUIRED) {
+            throw new RuntimeException(
+                "Your account requires training completion before you can sign in."
+            );
+        }
+        throw new RuntimeException("Your account is not active. Please contact support.");
+    }
+}

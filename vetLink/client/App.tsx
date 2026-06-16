@@ -4,7 +4,7 @@ import { Toaster } from "@/components/ui/toaster";
 import { Toaster as Sonner } from "@/components/ui/sonner";
 import { TooltipProvider } from "@/components/ui/tooltip";
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
-import { BrowserRouter, Routes, Route } from "react-router-dom";
+import { BrowserRouter, Routes, Route, Navigate } from "react-router-dom";
 import { AuthProvider } from "@/lib/AuthContext";
 import { LanguageProvider } from "@/lib/LanguageContext";
 import { NotificationProvider } from "@/lib/NotificationContext";
@@ -169,6 +169,10 @@ export default function App() {
                     element={<VeterinarianTreatmentPlans />}
                   />
                   <Route
+                    path="/veterinarian/advisories"
+                    element={<FarmerAdvisories />}
+                  />
+                  <Route
                     path="/veterinarian/schedule-visit"
                     element={<ScheduleVisit />}
                   />
@@ -253,6 +257,7 @@ export default function App() {
                   <Route path="/admin/applications" element={<AdminApplications />} />
                   <Route path="/admin/analytics" element={<AdminAnalytics />} />
                   <Route path="/admin/reports" element={<AdminReports />} />
+                  <Route path="/admin/advisories" element={<FarmerAdvisories />} />
                   <Route
                     path="/admin/settings"
                     element={<AdminSystemSettings />}
@@ -281,6 +286,7 @@ export default function App() {
                   {/* New Feature Routes */}
                   <Route path="/farmer/advisories" element={<FarmerAdvisories />} />
                   <Route path="/market" element={<SidebarLayout><MarketListingsGrid /></SidebarLayout>} />
+                  <Route path="/contact" element={<Navigate to="/market" replace />} />
                   <Route path="/farmer/rations" element={<SidebarLayout><RationCalculator /></SidebarLayout>} />
                   <Route path="/cahw/treatments" element={<SidebarLayout><TreatmentLoggingForm /></SidebarLayout>} />
 

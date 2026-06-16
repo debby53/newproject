@@ -371,10 +371,8 @@ export default function AdminDashboard() {
                   ) : (
                     filteredUsers.map((u) => {
                       const normalizedRole = (u.role || 'user').toLowerCase();
-                      const isActive =
-                        u.active === true ||
-                        u.isActive === true ||
-                        (u.status || '').toUpperCase() === 'ACTIVE';
+                      const normalizedStatus = (u.status || (u.active ? 'ACTIVE' : 'INACTIVE')).toUpperCase();
+                      const isActive = normalizedStatus === 'ACTIVE';
 
                       return (
                         <tr key={u.id} className="hover:bg-gray-50 transition-colors">
@@ -398,10 +396,15 @@ export default function AdminDashboard() {
                                 <CheckCircle className="h-3 w-3" />
                                 {t('active')}
                               </span>
+                            ) : normalizedStatus === 'PENDING_VERIFICATION' ? (
+                              <span className="inline-flex items-center gap-1 px-3 py-1 rounded-full bg-yellow-100 text-yellow-800 font-semibold text-xs">
+                                <AlertCircle className="h-3 w-3" />
+                                {t('pendingVerification') || 'Pending'}
+                              </span>
                             ) : (
                               <span className="inline-flex items-center gap-1 px-3 py-1 rounded-full bg-gray-100 text-gray-800 font-semibold text-xs">
                                 <AlertCircle className="h-3 w-3" />
-                                {t('inactive')}
+                                {normalizedStatus.replace(/_/g, ' ')}
                               </span>
                             )}
                           </td>
@@ -448,13 +451,6 @@ export default function AdminDashboard() {
                 >
                   <BookOpen className="h-4 w-4" />
                   {t('manageTrainings')}
-                </button>
-                <button
-                  onClick={() => navigate('/admin/applications')}
-                  className="w-full bg-blue-500/10 hover:bg-blue-500/20 text-blue-700 rounded-lg px-4 py-3 font-medium transition-all flex items-center justify-center gap-2 shadow-sm border border-blue-200"
-                >
-                  <ClipboardList className="h-4 w-4" />
-                  {t('reviewApplications')}
                 </button>
                 <button
                   onClick={() => navigate('/admin/settings')}

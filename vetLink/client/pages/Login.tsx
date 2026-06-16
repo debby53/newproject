@@ -77,7 +77,7 @@ export default function Login() {
       await login(identifier, password, 'user');
       navigate('/dashboard');
     } catch (err: any) {
-      setError(t('loginFailed'));
+      setError(err.message || t('loginFailed'));
     } finally {
       setIsLoading(false);
     }

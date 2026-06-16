@@ -208,6 +208,7 @@ public class LessonService {
                 .orElseThrow(() -> new RuntimeException("Lesson not found"));
 
         UserLessonProgress progress = getOrCreateProgress(enrollment, lesson);
+        requireVideoWatched(lesson, progress);
         if (requiresResourcesReview(lesson) && !Boolean.TRUE.equals(progress.getResourcesCompleted())) {
             throw new RuntimeException("Please review the attached resources before completing this lesson.");
         }
@@ -260,6 +261,7 @@ public class LessonService {
                 .orElseThrow(() -> new RuntimeException("Lesson not found"));
 
         UserLessonProgress progress = getOrCreateProgress(enrollment, lesson);
+        requireVideoWatched(lesson, progress);
         progress.setResourcesCompleted(true);
         UserLessonProgress saved = userLessonProgressRepository.save(progress);
 
@@ -278,6 +280,7 @@ public class LessonService {
                 .orElseThrow(() -> new RuntimeException("Lesson not found"));
 
         UserLessonProgress progress = getOrCreateProgress(enrollment, lesson);
+        requireVideoWatched(lesson, progress);
         progress.setQuizPassed(true);
         progress.setQuizScore(score);
         UserLessonProgress saved = userLessonProgressRepository.save(progress);
@@ -286,6 +289,40 @@ public class LessonService {
             return markLessonComplete(enrollmentId, lessonId, null);
         }
 
+        return toProgressDTO(saved, enrollment, lesson);
+    }
+
+    /**
+     * Track video watch progress. Marks video as watched when user reaches ~95% of duration.
+     */
+    public UserLessonProgressDTO updateVideoProgress(Long enrollmentId, Long lessonId, Integer watchedSeconds) {
+        UserTraining enrollment = userTrainingRepository.findById(enrollmentId)
+                .orElseThrow(() -> new RuntimeException("Enrollment not found"));
+
+        Lesson lesson = lessonRepository.findById(lessonId)
+                .orElseThrow(() -> new RuntimeException("Lesson not found"));
+
+        UserLessonProgress progress = getOrCreateProgress(enrollment, lesson);
+        if (watchedSeconds != null && watchedSeconds > 0) {
+            progress.setStoppedAtSeconds(Math.max(
+                    progress.getStoppedAtSeconds() != null ? progress.getStoppedAtSeconds() : 0,
+                    watchedSeconds
+            ));
+        }
+
+        if (hasVideo(lesson)) {
+            int requiredSeconds = lesson.getDurationSeconds() != null && lesson.getDurationSeconds() > 0
+                    ? lesson.getDurationSeconds()
+                    : Math.max(watchedSeconds != null ? watchedSeconds : 0, 1);
+            int watched = progress.getStoppedAtSeconds() != null ? progress.getStoppedAtSeconds() : 0;
+            if (watched >= Math.max(1, (int) Math.floor(requiredSeconds * 0.95))) {
+                progress.setVideoWatched(true);
+            }
+        } else {
+            progress.setVideoWatched(true);
+        }
+
+        UserLessonProgress saved = userLessonProgressRepository.save(progress);
         return toProgressDTO(saved, enrollment, lesson);
     }
 
@@ -407,7 +444,18 @@ public class LessonService {
                         .completed(false)
                         .resourcesCompleted(false)
                         .quizPassed(false)
+                        .videoWatched(false)
                         .build());
+    }
+
+    private boolean hasVideo(Lesson lesson) {
+        return lesson.getVideoUrl() != null && !lesson.getVideoUrl().isBlank();
+    }
+
+    private void requireVideoWatched(Lesson lesson, UserLessonProgress progress) {
+        if (hasVideo(lesson) && !Boolean.TRUE.equals(progress.getVideoWatched())) {
+            throw new RuntimeException("Please watch the full lesson video before continuing.");
+        }
     }
 
     private boolean requiresResourcesReview(Lesson lesson) {
@@ -435,11 +483,13 @@ public class LessonService {
                 .resourcesCompleted(progress != null && Boolean.TRUE.equals(progress.getResourcesCompleted()))
                 .quizPassed(progress != null && Boolean.TRUE.equals(progress.getQuizPassed()))
                 .quizScore(progress != null ? progress.getQuizScore() : null)
+                .videoWatched(progress != null && Boolean.TRUE.equals(progress.getVideoWatched()))
                 .hasQuiz(lesson.getQuiz() != null)
                 .quizId(lesson.getQuiz() != null ? lesson.getQuiz().getId() : null)
                 .hasMandatoryResources(requiresResourcesReview(lesson))
                 .quizRequired(lesson.getQuiz() != null)
                 .availableToComplete(!(progress != null && Boolean.TRUE.equals(progress.getCompleted()))
+                        && (progress == null || !hasVideo(lesson) || Boolean.TRUE.equals(progress.getVideoWatched()))
                         && (!requiresResourcesReview(lesson) || (progress != null && Boolean.TRUE.equals(progress.getResourcesCompleted())))
                         && (lesson.getQuiz() == null || (progress != null && Boolean.TRUE.equals(progress.getQuizPassed()))))
                 .build();
@@ -477,6 +527,7 @@ public class LessonService {
                 .quizPassed(progress.getQuizPassed())
                 .quizScore(progress.getQuizScore())
                 .stoppedAtSeconds(progress.getStoppedAtSeconds())
+                .videoWatched(progress.getVideoWatched())
                 .completedAt(progress.getCompletedAt())
                 .updatedAt(progress.getUpdatedAt())
                 .progressPercentage(enrollment.getProgressPercentage())

@@ -166,13 +166,6 @@ const PendingVerificationDashboard: React.FC = () => {
               </div>
             )}
 
-            {userStatus.assignedVeterinarianName && (
-              <div>
-                <p className="text-sm font-medium text-gray-600">Assigned Veterinarian</p>
-                <p className="text-gray-900">{userStatus.assignedVeterinarianName}</p>
-              </div>
-            )}
-
             {userStatus.rejectionReason && (
               <div className="p-3 bg-red-100 rounded-lg border border-red-300">
                 <p className="text-sm font-medium text-red-800">Rejection Reason:</p>

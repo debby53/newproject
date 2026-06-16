@@ -115,6 +115,24 @@ export interface TreatmentPlanDTO {
   createdAt?: string;
 }
 
+export type AdvisoryCategory = 'TREATMENT' | 'TIPS' | 'OUTBREAK' | 'RATION';
+
+export interface AdvisoryDTO {
+  id?: number;
+  category: AdvisoryCategory | string;
+  title: string;
+  content?: string;
+  symptoms?: string;
+  treatment?: string;
+  prevention?: string;
+  location?: string;
+  createdById?: number;
+  createdByName?: string;
+  active?: boolean;
+  createdAt?: string;
+  updatedAt?: string;
+}
+
 export interface VisitDTO {
   id?: number;
   caseId?: number;
@@ -1408,6 +1426,15 @@ export const userTrainingAPI = {
     return handleResponse(response);
   },
 
+  updateVideoProgress: async (enrollmentId: number, lessonId: number, watchedSeconds: number): Promise<any> => {
+    const response = await fetch(`${API_BASE}/enrollments/${enrollmentId}/lessons/${lessonId}/video-progress`, {
+      method: 'POST',
+      headers: getAuthHeader(),
+      body: JSON.stringify({ watchedSeconds }),
+    });
+    return handleResponse(response);
+  },
+
   checkEnrollmentCompletion: async (enrollmentId: number): Promise<any> => {
     const response = await fetch(`${API_BASE}/enrollments/${enrollmentId}/check-completion`, {
       headers: getAuthHeader(),
@@ -1627,6 +1654,45 @@ export const callAPI = {
 };
 
 
+// ============ ADVISORIES ============
+
+export const advisoryAPI = {
+  getAdvisories: async (category?: AdvisoryCategory): Promise<AdvisoryDTO[]> => {
+    const url = category
+      ? `${API_BASE}/advisories?category=${category}`
+      : `${API_BASE}/advisories`;
+    const response = await fetch(url, { headers: getAuthHeader() });
+    return handleResponse(response);
+  },
+
+  createAdvisory: async (data: AdvisoryDTO): Promise<AdvisoryDTO> => {
+    const response = await fetch(`${API_BASE}/advisories`, {
+      method: 'POST',
+      headers: getAuthHeader(),
+      body: JSON.stringify(data),
+    });
+    return handleResponse(response);
+  },
+
+  updateAdvisory: async (id: number, data: Partial<AdvisoryDTO>): Promise<AdvisoryDTO> => {
+    const response = await fetch(`${API_BASE}/advisories/${id}`, {
+      method: 'PUT',
+      headers: getAuthHeader(),
+      body: JSON.stringify(data),
+    });
+    return handleResponse(response);
+  },
+
+  deleteAdvisory: async (id: number): Promise<string> => {
+    const response = await fetch(`${API_BASE}/advisories/${id}`, {
+      method: 'DELETE',
+      headers: getAuthHeader(),
+    });
+    return handleResponse(response);
+  },
+};
+
+
 export default {
   authAPI,
   userAPI,
@@ -1640,6 +1706,7 @@ export default {
   notificationAPI,
   adminApplicationAPI,
   marketAPI,
+  advisoryAPI,
   trainingAPI,
   userTrainingAPI,
   quizAPI,

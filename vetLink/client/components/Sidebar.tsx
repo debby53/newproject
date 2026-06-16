@@ -60,6 +60,7 @@ export default function Sidebar() {
         label: t('createCourse'),
         path: "/veterinarian/training/upload",
       },
+      { icon: Lightbulb, label: t('advisories'), path: "/veterinarian/advisories" },
       { icon: BarChart3, label: t('analytics'), path: "/veterinarian/analytics" },
       {
         icon: MessageSquare,
@@ -89,6 +90,7 @@ export default function Sidebar() {
       { icon: Users, label: t('enrollments'), path: "/admin/training-enrollments" },
       { icon: Users, label: t('users'), path: "/admin/users" },
       { icon: BarChart3, label: t('analytics'), path: "/admin/analytics" },
+      { icon: Lightbulb, label: t('advisories'), path: "/admin/advisories" },
       { icon: TrendingUp, label: t('marketplace'), path: "/market" },
       { icon: FileText, label: t('reports'), path: "/admin/reports" },
     ],

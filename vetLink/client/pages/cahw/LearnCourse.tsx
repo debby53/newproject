@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useState } from "react";
+import { useEffect, useMemo, useRef, useState } from "react";
 import { useNavigate, useParams } from "react-router-dom";
 import SidebarLayout from "@/components/SidebarLayout";
 import {
@@ -27,11 +27,13 @@ interface LessonProgress {
   externalLink?: string;
   transcript?: string;
   duration?: string;
+  durationSeconds?: number;
   sequenceOrder?: number;
   completed?: boolean;
   resourcesCompleted?: boolean;
   quizPassed?: boolean;
   quizScore?: number;
+  videoWatched?: boolean;
   hasQuiz?: boolean;
   quizId?: number;
   hasMandatoryResources?: boolean;
@@ -41,6 +43,9 @@ interface LessonProgress {
 export default function LearnCourse() {
   const { trainingId, enrollmentId } = useParams();
   const navigate = useNavigate();
+  const videoRef = useRef<HTMLVideoElement | null>(null);
+  const lastProgressReportRef = useRef(0);
+
   const [training, setTraining] = useState<any>(null);
   const [enrollment, setEnrollment] = useState<any>(null);
   const [lessons, setLessons] = useState<LessonProgress[]>([]);
@@ -51,23 +56,14 @@ export default function LearnCourse() {
   const [showQuiz, setShowQuiz] = useState(false);
   const [documentOpened, setDocumentOpened] = useState(false);
   const [linkOpened, setLinkOpened] = useState(false);
+  const [localVideoWatched, setLocalVideoWatched] = useState(false);
 
   const activeLesson = useMemo(
     () => lessons.find((lesson) => lesson.lessonId === currentLessonId) || lessons[0] || null,
     [lessons, currentLessonId],
   );
 
-  const hasQuiz = !!activeLesson?.hasQuiz;
-  const hasMandatoryResources = !!activeLesson?.hasMandatoryResources;
-  const resourcesReady =
-    !hasMandatoryResources ||
-    Boolean(activeLesson?.resourcesCompleted) ||
-    (
-      (!activeLesson?.documentUrl || documentOpened) &&
-      (!activeLesson?.externalLink || linkOpened)
-    );
-
-  const buildMediaUrl = (value?: string, resourceType?: "videos" | "documents"): string => {
+  function buildMediaUrl(value?: string, resourceType?: "videos" | "documents"): string {
     if (!value) return "";
     if (/^https?:\/\//i.test(value)) return value;
 
@@ -78,15 +74,27 @@ export default function LearnCourse() {
     const normalizedPath = base.endsWith("/api") && path.startsWith("api/") ? path.slice(4) : path;
 
     return `${base}/${normalizedPath}`;
-  };
+  }
 
-  const getVideoUrl = (lesson?: LessonProgress | null): string => {
+  function getVideoUrl(lesson?: LessonProgress | null): string {
     return buildMediaUrl(lesson?.videoUrl, "videos");
-  };
+  }
 
-  const getDocumentUrl = (lesson?: LessonProgress | null): string => {
+  function getDocumentUrl(lesson?: LessonProgress | null): string {
     return buildMediaUrl(lesson?.documentUrl, "documents");
-  };
+  }
+
+  const hasVideo = Boolean(getVideoUrl(activeLesson));
+  const videoReady = !hasVideo || Boolean(activeLesson?.videoWatched) || localVideoWatched;
+  const hasQuiz = !!activeLesson?.hasQuiz;
+  const hasMandatoryResources = !!activeLesson?.hasMandatoryResources;
+  const resourcesReady =
+    !hasMandatoryResources ||
+    Boolean(activeLesson?.resourcesCompleted) ||
+    (
+      (!activeLesson?.documentUrl || documentOpened) &&
+      (!activeLesson?.externalLink || linkOpened)
+    );
 
   const refreshCourse = async (preferredLessonId?: number) => {
     const [trainingData, enrollmentData, lessonData] = await Promise.all([
@@ -141,10 +149,62 @@ export default function LearnCourse() {
     setLinkOpened(Boolean(activeLesson?.resourcesCompleted));
     setVideoError(null);
     setShowQuiz(false);
-  }, [activeLesson?.lessonId]);
+    setLocalVideoWatched(Boolean(activeLesson?.videoWatched));
+    lastProgressReportRef.current = 0;
+  }, [activeLesson?.lessonId, activeLesson?.videoWatched, activeLesson?.resourcesCompleted]);
+
+  const reportVideoProgress = async (watchedSeconds: number, force = false) => {
+    if (!activeLesson?.lessonId || !enrollmentId) return;
+    if (!force && watchedSeconds - lastProgressReportRef.current < 4) return;
+    lastProgressReportRef.current = watchedSeconds;
+
+    try {
+      const result = await userTrainingAPI.updateVideoProgress(
+        Number(enrollmentId),
+        activeLesson.lessonId,
+        watchedSeconds,
+      );
+      if (result?.videoWatched) {
+        setLocalVideoWatched(true);
+      }
+    } catch (err) {
+      console.warn("Failed to update video progress", err);
+    }
+  };
+
+  const handleVideoEnded = async () => {
+    if (!activeLesson?.lessonId || !enrollmentId) return;
+    const duration = videoRef.current?.duration;
+    const watchedSeconds =
+      duration && !Number.isNaN(duration)
+        ? Math.ceil(duration)
+        : activeLesson.durationSeconds || 9999;
+
+    await reportVideoProgress(watchedSeconds, true);
+    setLocalVideoWatched(true);
+    await refreshCourse(activeLesson.lessonId);
+    toast.success("Video completed! You can now mark the lesson complete or take the quiz.");
+  };
+
+  const handleVideoTimeUpdate = () => {
+    const video = videoRef.current;
+    if (!video || !hasVideo) return;
+
+    const current = Math.floor(video.currentTime);
+    const duration = video.duration;
+    if (duration && !Number.isNaN(duration) && current / duration >= 0.95) {
+      setLocalVideoWatched(true);
+    }
+    void reportVideoProgress(current);
+  };
 
   const completeLesson = async (lessonId = activeLesson?.lessonId) => {
     if (!lessonId || !enrollmentId) return;
+    if (!videoReady) {
+      toast.error("Please watch the full lesson video before completing.");
+      return;
+    }
+
     setIsCompleting(true);
     try {
       await userTrainingAPI.completeLesson(Number(enrollmentId), lessonId);
@@ -177,6 +237,10 @@ export default function LearnCourse() {
 
   const markResourcesComplete = async () => {
     if (!activeLesson?.lessonId || !enrollmentId) return;
+    if (!videoReady) {
+      toast.error("Please watch the full lesson video first.");
+      return;
+    }
     try {
       await userTrainingAPI.markLessonResourcesComplete(Number(enrollmentId), activeLesson.lessonId);
       toast.success("Resources marked as reviewed.");
@@ -207,6 +271,10 @@ export default function LearnCourse() {
 
   const handleLessonEnd = () => {
     if (!activeLesson) return;
+    if (!videoReady) {
+      toast.info("Please watch the full lesson video before continuing.");
+      return;
+    }
 
     if (hasQuiz) {
       setShowQuiz(true);
@@ -233,6 +301,12 @@ export default function LearnCourse() {
     setLinkOpened(true);
     window.open(activeLesson.externalLink, "_blank", "noopener,noreferrer");
   };
+
+  const canCompleteLesson =
+    videoReady &&
+    !activeLesson?.completed &&
+    (!hasQuiz || activeLesson?.quizPassed) &&
+    (!hasMandatoryResources || resourcesReady);
 
   if (isLoading || !training) {
     return (
@@ -265,11 +339,13 @@ export default function LearnCourse() {
             <div className="bg-black rounded-xl overflow-hidden shadow-lg aspect-video relative group">
               {getVideoUrl(activeLesson) ? (
                 <video
+                  ref={videoRef}
                   key={activeLesson?.lessonId}
                   src={getVideoUrl(activeLesson)}
                   className="w-full h-full"
                   controls
-                  onEnded={handleLessonEnd}
+                  onTimeUpdate={handleVideoTimeUpdate}
+                  onEnded={handleVideoEnded}
                   poster={training.thumbnailUrl || "/placeholder-video.jpg"}
                   crossOrigin="anonymous"
                   onLoadStart={() => setVideoError(null)}
@@ -311,6 +387,12 @@ export default function LearnCourse() {
               )}
             </div>
 
+            {hasVideo && !videoReady && (
+              <div className="rounded-lg border border-amber-200 bg-amber-50 px-4 py-3 text-sm text-amber-800">
+                Watch the full video to unlock Mark Complete and the quiz.
+              </div>
+            )}
+
             {activeLesson && (
               <div className="space-y-6">
                 <div className="flex justify-between items-start gap-4">
@@ -325,7 +407,8 @@ export default function LearnCourse() {
                     {hasQuiz && (
                       <button
                         onClick={() => setShowQuiz(true)}
-                        className="flex items-center gap-2 px-5 py-3 rounded-lg font-medium transition-all border border-primary text-primary bg-primary/5 hover:bg-primary/10"
+                        disabled={!videoReady}
+                        className="flex items-center gap-2 px-5 py-3 rounded-lg font-medium transition-all border border-primary text-primary bg-primary/5 hover:bg-primary/10 disabled:opacity-50 disabled:cursor-not-allowed"
                       >
                         <BookOpen className="h-4 w-4" />
                         {activeLesson.quizPassed ? "Review Quiz" : "Take Quiz"}
@@ -335,21 +418,31 @@ export default function LearnCourse() {
                     {!hasQuiz && (
                       <button
                         onClick={handleLessonEnd}
-                        disabled={isCompleting || (hasMandatoryResources && !resourcesReady)}
-                        className={`flex items-center gap-2 px-6 py-3 rounded-lg font-medium transition-all shadow-lg ${
+                        disabled={isCompleting || !canCompleteLesson}
+                        className={`flex items-center gap-2 px-6 py-3 rounded-lg font-medium transition-all shadow-lg disabled:opacity-50 disabled:cursor-not-allowed ${
                           activeLesson.completed
                             ? "bg-green-500 text-white hover:bg-green-600"
-                            : "bg-primary text-white hover:bg-primary/90"
+                            : canCompleteLesson
+                              ? "bg-green-600 text-white hover:bg-green-700"
+                              : "bg-gray-300 text-gray-600"
                         }`}
                       >
                         {isCompleting
                           ? "Updating..."
                           : activeLesson.completed
                             ? "Completed"
-                            : hasMandatoryResources && !resourcesReady
-                              ? "Review Resources"
-                              : "Mark Complete"}
+                            : !videoReady
+                              ? "Watch Video First"
+                              : hasMandatoryResources && !resourcesReady
+                                ? "Review Resources"
+                                : "Mark Complete"}
                       </button>
+                    )}
+
+                    {hasQuiz && videoReady && !activeLesson.quizPassed && (
+                      <p className="text-xs text-muted-foreground max-w-[180px] text-right">
+                        Pass the quiz after watching the video to finish this lesson.
+                      </p>
                     )}
                   </div>
                 </div>
@@ -362,13 +455,19 @@ export default function LearnCourse() {
                   <div className="bg-white rounded-xl border border-gray-200 p-5 shadow-sm">
                     <p className="text-xs uppercase tracking-wide text-muted-foreground">Lesson Status</p>
                     <p className="mt-2 font-semibold text-foreground">
-                      {activeLesson.completed ? "Completed" : "In Progress"}
+                      {activeLesson.completed ? "Completed" : videoReady ? "Ready to Continue" : "Watch Video"}
                     </p>
                   </div>
                   <div className="bg-white rounded-xl border border-gray-200 p-5 shadow-sm">
                     <p className="text-xs uppercase tracking-wide text-muted-foreground">Quiz</p>
                     <p className="mt-2 font-semibold text-foreground">
-                      {hasQuiz ? (activeLesson.quizPassed ? "Passed" : "Available") : "None"}
+                      {hasQuiz
+                        ? !videoReady
+                          ? "Locked"
+                          : activeLesson.quizPassed
+                            ? "Passed"
+                            : "Available"
+                        : "None"}
                     </p>
                   </div>
                 </div>
@@ -388,7 +487,8 @@ export default function LearnCourse() {
                     {activeLesson.documentUrl && (
                       <button
                         onClick={openDocument}
-                        className="w-full flex items-center justify-between rounded-lg border p-4 hover:bg-gray-50 transition-colors text-left"
+                        disabled={!videoReady}
+                        className="w-full flex items-center justify-between rounded-lg border p-4 hover:bg-gray-50 transition-colors text-left disabled:opacity-50 disabled:cursor-not-allowed"
                       >
                         <div className="flex items-center gap-3">
                           <FileText className="h-5 w-5 text-blue-600" />
@@ -404,7 +504,8 @@ export default function LearnCourse() {
                     {activeLesson.externalLink && (
                       <button
                         onClick={openExternalLink}
-                        className="w-full flex items-center justify-between rounded-lg border p-4 hover:bg-gray-50 transition-colors text-left"
+                        disabled={!videoReady}
+                        className="w-full flex items-center justify-between rounded-lg border p-4 hover:bg-gray-50 transition-colors text-left disabled:opacity-50 disabled:cursor-not-allowed"
                       >
                         <div className="flex items-center gap-3">
                           <LinkIcon className="h-5 w-5 text-emerald-600" />
@@ -420,7 +521,7 @@ export default function LearnCourse() {
                     {hasMandatoryResources && (
                       <button
                         onClick={markResourcesComplete}
-                        disabled={!resourcesReady || activeLesson.resourcesCompleted}
+                        disabled={!videoReady || !resourcesReady || activeLesson.resourcesCompleted}
                         className="w-full inline-flex items-center justify-center gap-2 px-4 py-3 rounded-lg border border-primary text-primary bg-primary/5 hover:bg-primary/10 disabled:opacity-50 disabled:cursor-not-allowed"
                       >
                         <CheckCircle className="h-4 w-4" />
@@ -495,7 +596,7 @@ export default function LearnCourse() {
         </div>
       </div>
 
-      {showQuiz && activeLesson && (
+      {showQuiz && activeLesson && videoReady && (
         <div className="fixed inset-0 z-50 bg-black/80 flex items-center justify-center p-4 backdrop-blur-sm">
           <QuizPlayer
             lessonId={activeLesson.lessonId}
