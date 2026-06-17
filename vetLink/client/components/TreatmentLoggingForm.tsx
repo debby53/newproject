@@ -70,15 +70,12 @@ export const TreatmentLoggingForm: React.FC = () => {
             if (user.role === 'farmer') {
                 casesData = await caseAPI.getCasesByFarmerId(user.id);
             } else if (user.role === 'cahw') {
+                // Always restrict to the CAHW's own sector — never fall back to all cases
                 try {
                     casesData = await caseAPI.getCasesByCAHWLocation(user.id);
                 } catch {
-                    // fallback: try fetching by cahw id directly
-                    try {
-                        casesData = await caseAPI.getCasesByCAHWId(user.id);
-                    } catch {
-                        casesData = await caseAPI.getAllCases();
-                    }
+                    // Secondary attempt: cases directly assigned to this CAHW
+                    casesData = await caseAPI.getCasesByCAHWId(user.id);
                 }
             } else if (user.role === 'veterinarian') {
                 try {
