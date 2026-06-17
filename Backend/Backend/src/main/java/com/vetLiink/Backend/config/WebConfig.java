@@ -26,15 +26,10 @@ public class WebConfig implements WebMvcConfigurer {
 
     @Override
     public void addCorsMappings(CorsRegistry registry) {
-        registry.addMapping("/uploads/**")
-                .allowedOrigins(parseAllowedOrigins())
-                .allowedMethods("GET", "HEAD", "OPTIONS")
-                .allowedHeaders("*")
-                .allowCredentials(false)
-                .maxAge(3600);
-        
+        applyCors(registry.addMapping("/uploads/**"), "GET", "HEAD", "OPTIONS");
+
         registry.addMapping("/api/videos/**")
-                .allowedOrigins(parseAllowedOrigins())
+                .allowedOriginPatterns(parseAllowedOrigins())
                 .allowedMethods("GET", "HEAD", "OPTIONS")
                 .allowedHeaders("*")
                 .exposedHeaders("Content-Length", "Content-Range", "Accept-Ranges")
@@ -42,7 +37,7 @@ public class WebConfig implements WebMvcConfigurer {
                 .maxAge(3600);
 
         registry.addMapping("/api/documents/**")
-                .allowedOrigins(parseAllowedOrigins())
+                .allowedOriginPatterns(parseAllowedOrigins())
                 .allowedMethods("GET", "HEAD", "OPTIONS")
                 .allowedHeaders("*")
                 .exposedHeaders("Content-Length", "Content-Range", "Accept-Ranges")
@@ -50,7 +45,7 @@ public class WebConfig implements WebMvcConfigurer {
                 .maxAge(3600);
 
         registry.addMapping("/api/case-media/**")
-                .allowedOrigins(parseAllowedOrigins())
+                .allowedOriginPatterns(parseAllowedOrigins())
                 .allowedMethods("GET", "HEAD", "OPTIONS")
                 .allowedHeaders("*")
                 .exposedHeaders("Content-Length", "Content-Range", "Accept-Ranges")
@@ -63,5 +58,14 @@ public class WebConfig implements WebMvcConfigurer {
                 .map(String::trim)
                 .filter(origin -> !origin.isEmpty())
                 .toArray(String[]::new);
+    }
+
+    private void applyCors(org.springframework.web.servlet.config.annotation.CorsRegistration registration, String... methods) {
+        registration
+                .allowedOriginPatterns(parseAllowedOrigins())
+                .allowedMethods(methods)
+                .allowedHeaders("*")
+                .allowCredentials(false)
+                .maxAge(3600);
     }
 }
