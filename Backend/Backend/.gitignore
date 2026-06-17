@@ -11,6 +11,8 @@ uploads/
 # Environment variables
 .env
 .env.*
+**/.env
+**/.env.*
 
 # Media files (extra safety)
 *.mp4
