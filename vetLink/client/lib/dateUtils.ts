@@ -20,13 +20,21 @@ export const parseDate = (dateValue: any): Date => {
     if (Array.isArray(dateValue)) {
         if (dateValue.length < 3) return INVALID_DATE;
         const [year, month, day, hour = 0, minute = 0, second = 0] = dateValue;
+        if (!year || year < 1970) return INVALID_DATE;
         // month is 1-indexed in the array, but Date constructor expects 0-indexed
         return new Date(year, month - 1, day, hour, minute, second);
     }
 
+    // Reject numeric zero (epoch placeholder used by some backends to mean "no date")
+    if (dateValue === 0) return INVALID_DATE;
+
     // Handle string or number format
     const parsed = new Date(dateValue);
-    return Number.isNaN(parsed.getTime()) ? INVALID_DATE : parsed;
+    const t = parsed.getTime();
+    if (isNaN(t) || !isFinite(t)) return INVALID_DATE;
+    // Reject very old dates (year < 1970) which usually mean "unset" in backend data
+    if (parsed.getFullYear() < 1970) return INVALID_DATE;
+    return parsed;
 };
 
 export const isValidDate = (dateValue: any): boolean => {
@@ -40,12 +48,17 @@ export const isValidDate = (dateValue: any): boolean => {
 export const formatDate = (dateValue: any): string => {
     try {
         const date = parseDate(dateValue);
-        if (isNaN(date.getTime())) return 'N/A';
-        return date.toLocaleDateString('en-US', {
+        const t = date.getTime();
+        // Guard against NaN, Infinity, and epoch-zero placeholder dates from bad backends
+        if (!isFinite(t) || isNaN(t)) return 'N/A';
+        const formatted = date.toLocaleDateString('en-US', {
             year: 'numeric',
             month: 'short',
             day: 'numeric'
         });
+        // Some browsers return the string "Invalid Date" instead of throwing
+        if (!formatted || formatted === 'Invalid Date') return 'N/A';
+        return formatted;
     } catch (err) {
         console.error('Error formatting date:', err);
         return 'N/A';
@@ -58,14 +71,17 @@ export const formatDate = (dateValue: any): string => {
 export const formatDateTime = (dateValue: any): string => {
     try {
         const date = parseDate(dateValue);
-        if (isNaN(date.getTime())) return 'N/A';
-        return date.toLocaleString('en-US', {
+        const t = date.getTime();
+        if (!isFinite(t) || isNaN(t)) return 'N/A';
+        const formatted = date.toLocaleString('en-US', {
             year: 'numeric',
             month: 'short',
             day: 'numeric',
             hour: '2-digit',
             minute: '2-digit'
         });
+        if (!formatted || formatted === 'Invalid Date') return 'N/A';
+        return formatted;
     } catch (err) {
         console.error('Error formatting date time:', err);
         return 'N/A';
