@@ -8,7 +8,7 @@ on:
       api_base:
         description: "Backend API base URL (default: Render deployment)"
         required: false
-        default: "https://vetlink-backend.onrender.com/api"
+        default: "https://final-vet-version2-1.onrender.com/api"
 
 jobs:
   build-apk:
@@ -38,7 +38,7 @@ jobs:
       - name: Build release APK
         working-directory: vet_mobile/vetlink_mobile
         run: |
-          API_URL="${{ github.event.inputs.api_base || 'https://vetlink-backend.onrender.com/api' }}"
+          API_URL="${{ github.event.inputs.api_base || 'https://final-vet-version2-1.onrender.com/api' }}"
           echo "Building APK with API_BASE=$API_URL"
           flutter build apk --release \
             --dart-define=API_BASE="$API_URL"
