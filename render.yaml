@@ -1,28 +1,48 @@
+# Render Blueprint — deploys backend API + PostgreSQL database
+# Docs: https://render.com/docs/blueprint-spec
+
 services:
   - type: web
     name: vetlink-backend
-    runtime: docker
-    rootDir: Backend/Backend
-    dockerfilePath: ./Dockerfile
-    autoDeploy: true
+    env: docker
+    dockerfilePath: ./Backend/Backend/Dockerfile
+    dockerContext: ./Backend/Backend
+    plan: free
+    region: oregon
+    healthCheckPath: /api/actuator/health
     envVars:
-      - key: SPRING_PROFILES_ACTIVE
-        value: render
-      - key: DDL_AUTO
-        value: none
-      - key: SHOW_SQL
-        value: false
-      - key: APP_LOG_LEVEL
-        value: INFO
-      - key: SEED_ADMIN
-        value: false
-      - key: DB_URL
-        sync: false
-      - key: DB_USERNAME
-        sync: false
-      - key: DB_PASSWORD
-        sync: false
+      # Port — Render overrides this automatically
+      - key: PORT
+        value: 8081
+
+      # Database — wired from the PostgreSQL service below
+      - key: DATABASE_URL
+        fromDatabase:
+          name: vetlink-db
+          property: connectionString
+
+      # JWT — Render auto-generates a secure random value
       - key: JWT_SECRET
-        sync: false
+        generateValue: true
+
+      # JPA
+      - key: DDL_AUTO
+        value: update
+      - key: SHOW_SQL
+        value: "false"
+
+      # CORS — list all allowed frontend origins (comma-separated)
+      # Update this after you know your Vercel URL
       - key: CORS_ALLOWED_ORIGINS
-        sync: false
+        value: "https://final-vet-version2.vercel.app,https://*.vercel.app"
+
+      # File uploads path (inside container)
+      - key: UPLOAD_DIR
+        value: /app/uploads
+
+databases:
+  - name: vetlink-db
+    databaseName: vetlink
+    user: vetlink_user
+    plan: free
+    region: oregon

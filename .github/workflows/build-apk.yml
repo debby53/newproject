@@ -1,0 +1,51 @@
+name: Build Android APK
+
+on:
+  push:
+    branches: [ main ]
+  workflow_dispatch:          # lets you trigger manually from GitHub UI
+    inputs:
+      api_base:
+        description: "Backend API base URL (default: Render deployment)"
+        required: false
+        default: "https://vetlink-backend.onrender.com/api"
+
+jobs:
+  build-apk:
+    runs-on: ubuntu-latest
+
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Set up Java 17
+        uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: "17"
+
+      - name: Set up Flutter
+        uses: subosito/flutter-action@v2
+        with:
+          flutter-version: "3.41.4"
+          channel: stable
+          cache: true
+
+      - name: Install Flutter dependencies
+        working-directory: vet_mobile/vetlink_mobile
+        run: flutter pub get
+
+      - name: Build release APK
+        working-directory: vet_mobile/vetlink_mobile
+        run: |
+          API_URL="${{ github.event.inputs.api_base || 'https://vetlink-backend.onrender.com/api' }}"
+          echo "Building APK with API_BASE=$API_URL"
+          flutter build apk --release \
+            --dart-define=API_BASE="$API_URL"
+
+      - name: Upload APK artifact
+        uses: actions/upload-artifact@v4
+        with:
+          name: vetlink-${{ github.run_number }}.apk
+          path: vet_mobile/vetlink_mobile/build/app/outputs/flutter-apk/app-release.apk
+          retention-days: 30
