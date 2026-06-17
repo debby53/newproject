@@ -293,6 +293,23 @@ public class LessonService {
     }
 
     /**
+     * Reset videoWatched and quizPassed so user must re-watch the lesson after failing the quiz.
+     */
+    @Transactional
+    public void resetVideoWatchedOnQuizFail(Long enrollmentId, Long lessonId) {
+        UserTraining enrollment = userTrainingRepository.findById(enrollmentId)
+                .orElseThrow(() -> new RuntimeException("Enrollment not found"));
+        Lesson lesson = lessonRepository.findById(lessonId)
+                .orElseThrow(() -> new RuntimeException("Lesson not found"));
+
+        UserLessonProgress progress = getOrCreateProgress(enrollment, lesson);
+        progress.setVideoWatched(false);
+        progress.setStoppedAtSeconds(0);
+        progress.setQuizPassed(false);
+        userLessonProgressRepository.save(progress);
+    }
+
+    /**
      * Track video watch progress. Marks video as watched when user reaches ~95% of duration.
      */
     public UserLessonProgressDTO updateVideoProgress(Long enrollmentId, Long lessonId, Integer watchedSeconds) {

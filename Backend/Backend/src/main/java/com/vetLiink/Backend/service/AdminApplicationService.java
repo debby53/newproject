@@ -128,20 +128,7 @@ public class AdminApplicationService {
             if (currentUser.get().getRole() != User.UserRole.ADMIN) {
                 throw new RuntimeException("Only ADMIN can approve veterinarians");
             }
-
-            // Check if sector already has an active veterinarian
-            if (user.getSector() != null) {
-                Optional<User> existingActiveVet = userRepository.findActiveSectorVeterinarian(
-                    UserStatus.ACTIVE, 
-                    user.getSector()
-                );
-                
-                if (existingActiveVet.isPresent()) {
-                    throw new RuntimeException("Sector " + user.getSector() + 
-                        " already has an active veterinarian. Only one vet per sector allowed.");
-                }
-            }
-            // Approve veterinarian directly to ACTIVE
+            // Multiple vets per sector are allowed — admin approves all
             user.setStatus(UserStatus.ACTIVE);
         } else if (user.getRole() == User.UserRole.CAHW) {
             // CAHWs approved by admin go directly to ACTIVE
@@ -216,21 +203,6 @@ public class AdminApplicationService {
 
         if (user.getStatus() == UserStatus.SUSPENDED) {
             throw new RuntimeException("Cannot activate a suspended user");
-        }
-
-        // Enforce one active veterinarian per sector rule
-        if (user.getRole() == User.UserRole.VETERINARIAN) {
-            if (user.getSector() != null) {
-                Optional<User> existingActiveVet = userRepository.findActiveSectorVeterinarian(
-                    UserStatus.ACTIVE, 
-                    user.getSector()
-                );
-                
-                if (existingActiveVet.isPresent() && !existingActiveVet.get().getId().equals(user.getId())) {
-                    throw new RuntimeException("Sector " + user.getSector() + 
-                        " already has an active veterinarian. Only one vet per sector allowed.");
-                }
-            }
         }
 
         user.setStatus(UserStatus.ACTIVE);

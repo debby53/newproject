@@ -18,6 +18,7 @@ import org.springframework.web.bind.annotation.RestController;
 
 import com.vetLiink.Backend.dto.QuizDTO;
 import com.vetLiink.Backend.dto.UserLessonProgressDTO;
+import com.vetLiink.Backend.service.LessonService;
 import com.vetLiink.Backend.entity.Quiz;
 import com.vetLiink.Backend.service.QuizService;
 
@@ -28,6 +29,9 @@ public class QuizController {
 
     @Autowired
     private QuizService quizService;
+
+    @Autowired
+    private LessonService lessonService;
 
     @GetMapping
     public ResponseEntity<QuizDTO> getQuiz(@PathVariable Long lessonId) {
@@ -107,6 +111,16 @@ public class QuizController {
                     System.err.println("⚠️ Could not mark lesson complete: " + e.getMessage());
                     e.printStackTrace();
                     response.put("lessonCompleted", false);
+                }
+            } else if (!passed && enrollmentId != null) {
+                // Quiz failed — reset videoWatched so user must re-watch the lesson before retrying
+                try {
+                    lessonService.resetVideoWatchedOnQuizFail(enrollmentId, lessonId);
+                    response.put("mustRetakeLesson", true);
+                    System.out.println("⚠️ Quiz failed for enrollment " + enrollmentId + " – video watch reset.");
+                } catch (Exception e) {
+                    System.err.println("⚠️ Could not reset video progress: " + e.getMessage());
+                    response.put("mustRetakeLesson", false);
                 }
             }
 

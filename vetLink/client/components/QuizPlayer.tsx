@@ -7,6 +7,7 @@ interface QuizPlayerProps {
     lessonId: number;
     enrollmentId?: number;
     onPass: () => void;
+    onFail: () => void;
     onCancel: () => void;
 }
 
@@ -22,7 +23,7 @@ interface Quiz {
     questions: Question[];
 }
 
-export default function QuizPlayer({ lessonId, enrollmentId, onPass, onCancel }: QuizPlayerProps) {
+export default function QuizPlayer({ lessonId, enrollmentId, onPass, onFail, onCancel }: QuizPlayerProps) {
     const [quiz, setQuiz] = useState<Quiz | null>(null);
     const [loading, setLoading] = useState(true);
     const [answers, setAnswers] = useState<number[]>([]); // Array of selected option indices
@@ -76,7 +77,10 @@ export default function QuizPlayer({ lessonId, enrollmentId, onPass, onCancel }:
                     onPass();
                 }, 1500);
             } else {
-                toast.error("You did not pass. Please review the material and try again.");
+                toast.error(`Score: ${res.score ?? 0}%. You need ${quiz.passingScore ?? 70}% to pass. You must re-watch the lesson video before retrying.`);
+                setTimeout(() => {
+                    onFail();
+                }, 2000);
             }
         } catch (err) {
             console.error("Quiz submission error:", err);

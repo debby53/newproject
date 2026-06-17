@@ -269,6 +269,21 @@ export default function LearnCourse() {
     toast.info("Now review the attached resources to finish this lesson.");
   };
 
+  const handleQuizFailed = async () => {
+    setShowQuiz(false);
+    // Reset local watch state — user must re-watch the full video before retrying
+    setLocalVideoWatched(false);
+    lastProgressReportRef.current = 0;
+    if (videoRef.current) {
+      videoRef.current.currentTime = 0;
+    }
+    // Refresh so backend's reset videoWatched flag is reflected
+    if (activeLesson?.lessonId) {
+      await refreshCourse(activeLesson.lessonId);
+    }
+    toast.info("Re-watch the lesson video completely to unlock the quiz again.");
+  };
+
   const handleLessonEnd = () => {
     if (!activeLesson) return;
     if (!videoReady) {
@@ -602,6 +617,7 @@ export default function LearnCourse() {
             lessonId={activeLesson.lessonId}
             enrollmentId={Number(enrollmentId)}
             onPass={handleQuizPassed}
+            onFail={handleQuizFailed}
             onCancel={() => setShowQuiz(false)}
           />
         </div>
