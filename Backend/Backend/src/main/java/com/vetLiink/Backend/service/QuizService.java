@@ -105,21 +105,34 @@ public class QuizService {
     }
 
     @Transactional(readOnly = true)
-    public int calculateQuizScore(Long quizId, List<Integer> userAnswers) {
+    public int calculateTotalMarks(Long quizId) {
         Quiz quiz = quizRepository.findById(quizId).orElseThrow(() -> new RuntimeException("Quiz not found"));
+        if (quiz.getQuestions() == null) return 0;
+        return quiz.getQuestions().stream()
+                .mapToInt(q -> q.getMarks() != null ? q.getMarks() : 5)
+                .sum();
+    }
 
-        if (quiz.getQuestions() == null || quiz.getQuestions().isEmpty()) return 100;
-        if (userAnswers == null || userAnswers.size() != quiz.getQuestions().size()) return 0;
-
-        int correctCount = 0;
-        for (int i = 0; i < quiz.getQuestions().size(); i++) {
-            if (quiz.getQuestions().get(i).getCorrectAnswerIndex().equals(userAnswers.get(i))) {
-                correctCount++;
+    @Transactional(readOnly = true)
+    public int calculateEarnedMarks(Long quizId, List<Integer> userAnswers) {
+        Quiz quiz = quizRepository.findById(quizId).orElseThrow(() -> new RuntimeException("Quiz not found"));
+        if (quiz.getQuestions() == null || userAnswers == null) return 0;
+        int earned = 0;
+        for (int i = 0; i < quiz.getQuestions().size() && i < userAnswers.size(); i++) {
+            QuizQuestion q = quiz.getQuestions().get(i);
+            if (q.getCorrectAnswerIndex() != null && q.getCorrectAnswerIndex().equals(userAnswers.get(i))) {
+                earned += (q.getMarks() != null ? q.getMarks() : 5);
             }
         }
+        return earned;
+    }
 
-        double score = (double) correctCount / quiz.getQuestions().size() * 100;
-        return (int) Math.round(score);
+    @Transactional(readOnly = true)
+    public int calculateQuizScore(Long quizId, List<Integer> userAnswers) {
+        int total = calculateTotalMarks(quizId);
+        if (total == 0) return 100;
+        int earned = calculateEarnedMarks(quizId, userAnswers);
+        return (int) Math.round((double) earned / total * 100);
     }
 
     @Transactional(readOnly = true)
@@ -161,14 +174,20 @@ public class QuizService {
                                 .questionText(question.getQuestionText())
                                 .options(question.getOptions() != null ? new ArrayList<>(question.getOptions()) : List.of())
                                 .correctAnswerIndex(question.getCorrectAnswerIndex())
+                                .marks(question.getMarks() != null ? question.getMarks() : 5)
                                 .build())
                         .collect(Collectors.toList());
+
+        int totalMarks = questionDTOs.stream()
+                .mapToInt(q -> q.getMarks() != null ? q.getMarks() : 5)
+                .sum();
 
         return QuizDTO.builder()
                 .id(quiz.getId())
                 .lessonId(quiz.getLesson() != null ? quiz.getLesson().getId() : null)
                 .passingScore(quiz.getPassingScore())
                 .questions(questionDTOs)
+                .totalMarks(totalMarks)
                 .build();
     }
 }

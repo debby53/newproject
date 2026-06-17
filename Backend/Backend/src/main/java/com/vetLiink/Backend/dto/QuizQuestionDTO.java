@@ -16,4 +16,5 @@ public class QuizQuestionDTO {
     private String questionText;
     private List<String> options;
     private Integer correctAnswerIndex;
+    private Integer marks;
 }

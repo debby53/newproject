@@ -89,12 +89,19 @@ public class QuizController {
                 }
             }
 
-            int score = quizService.calculateQuizScore(quizId, answers);
-            boolean passed = score >= quizService.getPassingScore(quizId);
+            int earnedMarks = quizService.calculateEarnedMarks(quizId, answers);
+            int totalMarks  = quizService.calculateTotalMarks(quizId);
+            int percentage  = totalMarks > 0 ? (int) Math.round((double) earnedMarks / totalMarks * 100) : 100;
+            int passingScore = quizService.getPassingScore(quizId);
+            boolean passed = percentage >= passingScore;
 
             Map<String, Object> response = new HashMap<>();
             response.put("passed", passed);
-            response.put("score", score);
+            response.put("score", percentage);          // kept for backward compat
+            response.put("earnedMarks", earnedMarks);
+            response.put("totalMarks", totalMarks);
+            response.put("percentage", percentage);
+            response.put("passingScore", passingScore);
             response.put("message", passed ? "Congratulations! You passed." : "You did not achieve the passing score. Please try again.");
             response.put("lessonCompleted", false);
 

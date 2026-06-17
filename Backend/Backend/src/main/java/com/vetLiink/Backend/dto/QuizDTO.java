@@ -16,4 +16,5 @@ public class QuizDTO {
     private Long lessonId;
     private Integer passingScore;
     private List<QuizQuestionDTO> questions;
+    private Integer totalMarks;
 }

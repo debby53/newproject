@@ -45,6 +45,8 @@ export default function LearnCourse() {
   const navigate = useNavigate();
   const videoRef = useRef<HTMLVideoElement | null>(null);
   const lastProgressReportRef = useRef(0);
+  // Tracks the furthest second the user has genuinely watched — used to block forward seeks
+  const maxWatchedRef = useRef(0);
 
   const [training, setTraining] = useState<any>(null);
   const [enrollment, setEnrollment] = useState<any>(null);
@@ -151,6 +153,7 @@ export default function LearnCourse() {
     setShowQuiz(false);
     setLocalVideoWatched(Boolean(activeLesson?.videoWatched));
     lastProgressReportRef.current = 0;
+    maxWatchedRef.current = 0;
   }, [activeLesson?.lessonId, activeLesson?.videoWatched, activeLesson?.resourcesCompleted]);
 
   const reportVideoProgress = async (watchedSeconds: number, force = false) => {
@@ -182,8 +185,9 @@ export default function LearnCourse() {
 
     await reportVideoProgress(watchedSeconds, true);
     setLocalVideoWatched(true);
+    maxWatchedRef.current = watchedSeconds;
     await refreshCourse(activeLesson.lessonId);
-    toast.success("Video completed! You can now mark the lesson complete or take the quiz.");
+    toast.success("Video completed! Quiz is now unlocked.");
   };
 
   const handleVideoTimeUpdate = () => {
@@ -191,11 +195,33 @@ export default function LearnCourse() {
     if (!video || !hasVideo) return;
 
     const current = Math.floor(video.currentTime);
+
+    // Always advance the max-watched marker (never allow it to decrease here)
+    if (current > maxWatchedRef.current) {
+      maxWatchedRef.current = current;
+    }
+
+    // Mark watched only when the video has actually ended (handled by onEnded),
+    // OR when the user is within the last 2 seconds of the video.
     const duration = video.duration;
-    if (duration && !Number.isNaN(duration) && current / duration >= 0.95) {
-      setLocalVideoWatched(true);
+    if (duration && !Number.isNaN(duration) && duration > 0) {
+      const remaining = duration - video.currentTime;
+      if (remaining <= 2) {
+        setLocalVideoWatched(true);
+      }
     }
     void reportVideoProgress(current);
+  };
+
+  // Prevent the learner from skipping forward past the furthest point they have watched
+  const handleVideoSeeking = () => {
+    const video = videoRef.current;
+    if (!video) return;
+    const target = video.currentTime;
+    // Allow a 2-second tolerance to absorb normal playback overshoot
+    if (target > maxWatchedRef.current + 2) {
+      video.currentTime = maxWatchedRef.current;
+    }
   };
 
   const completeLesson = async (lessonId = activeLesson?.lessonId) => {
@@ -257,7 +283,6 @@ export default function LearnCourse() {
   const handleQuizPassed = async () => {
     if (!activeLesson?.lessonId) return;
     setShowQuiz(false);
-    toast.success("Quiz passed!");
     const updatedLessons = await refreshCourse(activeLesson.lessonId);
     const updatedLesson = updatedLessons.find((lesson: LessonProgress) => lesson.lessonId === activeLesson.lessonId);
 
@@ -265,7 +290,6 @@ export default function LearnCourse() {
       await completeLesson(activeLesson.lessonId);
       return;
     }
-
     toast.info("Now review the attached resources to finish this lesson.");
   };
 
@@ -274,6 +298,7 @@ export default function LearnCourse() {
     // Reset local watch state — user must re-watch the full video before retrying
     setLocalVideoWatched(false);
     lastProgressReportRef.current = 0;
+    maxWatchedRef.current = 0;
     if (videoRef.current) {
       videoRef.current.currentTime = 0;
     }
@@ -281,7 +306,6 @@ export default function LearnCourse() {
     if (activeLesson?.lessonId) {
       await refreshCourse(activeLesson.lessonId);
     }
-    toast.info("Re-watch the lesson video completely to unlock the quiz again.");
   };
 
   const handleLessonEnd = () => {
@@ -360,6 +384,7 @@ export default function LearnCourse() {
                   className="w-full h-full"
                   controls
                   onTimeUpdate={handleVideoTimeUpdate}
+                  onSeeking={handleVideoSeeking}
                   onEnded={handleVideoEnded}
                   poster={training.thumbnailUrl || "/placeholder-video.jpg"}
                   crossOrigin="anonymous"

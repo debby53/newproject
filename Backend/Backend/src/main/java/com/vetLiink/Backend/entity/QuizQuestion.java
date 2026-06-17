@@ -35,4 +35,8 @@ public class QuizQuestion {
     private List<String> options;
 
     private Integer correctAnswerIndex; // 0-based index
+
+    @Column(name = "marks")
+    @Builder.Default
+    private Integer marks = 5; // marks awarded for this question
 }
