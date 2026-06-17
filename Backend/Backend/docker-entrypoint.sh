@@ -1,19 +1,20 @@
 #!/bin/sh
-# Render provides DATABASE_URL as  postgres://user:password@host:port/db
-# Spring Boot needs               jdbc:postgresql://host:port/db
-# This script converts it automatically.
+# Convert Render's DATABASE_URL (postgres://user:pass@host:port/db)
+# into the three vars Spring Boot needs: DB_URL, DB_USERNAME, DB_PASSWORD.
+# Uses POSIX parameter expansion so it handles special chars in passwords.
 
 if [ -n "$DATABASE_URL" ] && [ -z "$DB_URL" ]; then
-  # Strip the "postgres://" scheme and replace with jdbc:postgresql://
-  # Original: postgres://user:pass@host:port/db
-  # Target:   jdbc:postgresql://host:port/db
-  STRIPPED=$(echo "$DATABASE_URL" | sed 's|^postgres://||')
-  CREDENTIALS=$(echo "$STRIPPED" | cut -d'@' -f1)
-  HOST_DB=$(echo "$STRIPPED" | cut -d'@' -f2)
+  # Strip scheme (handles both postgres:// and postgresql://)
+  stripped="${DATABASE_URL#postgres://}"
+  stripped="${stripped#ql://}"   # remove leftover "ql://" if it was postgresql://
 
-  export DB_USERNAME=$(echo "$CREDENTIALS" | cut -d':' -f1)
-  export DB_PASSWORD=$(echo "$CREDENTIALS" | cut -d':' -f2)
-  export DB_URL="jdbc:postgresql://${HOST_DB}"
+  # Split credentials (before last @) from host+db (after last @)
+  credentials="${stripped%@*}"   # everything before the LAST @
+  hostdb="${stripped##*@}"       # everything after  the LAST @
+
+  export DB_USERNAME="${credentials%%:*}"   # before the first colon
+  export DB_PASSWORD="${credentials#*:}"    # after  the first colon (keeps colons in password)
+  export DB_URL="jdbc:postgresql://${hostdb}"
 fi
 
 exec java \
