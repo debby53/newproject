@@ -1,6 +1,11 @@
 {
   "buildCommand": "npm run build:client",
   "outputDirectory": "dist/spa",
+  "build": {
+    "env": {
+      "VITE_API_URL": "https://final-vet-version2-1.onrender.com/api"
+    }
+  },
   "rewrites": [
     { "source": "/(.*)", "destination": "/index.html" }
   ],
