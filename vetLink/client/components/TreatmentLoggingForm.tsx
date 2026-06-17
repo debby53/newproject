@@ -1,7 +1,7 @@
 import React, { useState, useEffect, useRef } from 'react';
 import { caseAPI, healthRecordAPI, CaseDTO } from '@/lib/apiService';
 import { useAuth } from '@/lib/AuthContext';
-import { isActiveCaseStatus } from '@/lib/caseUtils';
+import { isResolvedCaseStatus } from '@/lib/caseUtils';
 import { toast } from 'sonner';
 
 const commonDrugs = [
@@ -70,14 +70,35 @@ export const TreatmentLoggingForm: React.FC = () => {
             if (user.role === 'farmer') {
                 casesData = await caseAPI.getCasesByFarmerId(user.id);
             } else if (user.role === 'cahw') {
-                casesData = await caseAPI.getCasesByCAHWLocation(user.id);
+                try {
+                    casesData = await caseAPI.getCasesByCAHWLocation(user.id);
+                } catch {
+                    // fallback: try fetching by cahw id directly
+                    try {
+                        casesData = await caseAPI.getCasesByCAHWId(user.id);
+                    } catch {
+                        casesData = await caseAPI.getAllCases();
+                    }
+                }
+            } else if (user.role === 'veterinarian') {
+                try {
+                    casesData = await caseAPI.getCasesByVeterinarianId(user.id);
+                } catch {
+                    casesData = await caseAPI.getAllCases();
+                }
             } else {
                 casesData = await caseAPI.getAllCases();
             }
 
-            const activeCases = (casesData || []).filter((c) => isActiveCaseStatus(c.status));
-            setCases(activeCases);
-            setFilteredCases(activeCases);
+            // Show all cases that are not yet fully resolved/closed so any
+            // case in the system can have a treatment logged against it.
+            const available = (casesData || []).filter(
+                (c) => !isResolvedCaseStatus(c.status)
+            );
+            // If no non-resolved cases exist, fall back to showing everything
+            const displayCases = available.length > 0 ? available : (casesData || []);
+            setCases(displayCases);
+            setFilteredCases(displayCases);
         } catch (err: any) {
             console.error('Error loading cases:', err);
             toast.error('Failed to load cases. Please try again.');
@@ -222,32 +243,39 @@ export const TreatmentLoggingForm: React.FC = () => {
                     {showCaseDropdown && (
                         <div className="absolute z-20 w-full mt-2 bg-white border-2 border-gray-200 rounded-lg shadow-lg max-h-60 overflow-y-auto">
                             {isLoading ? (
-                                <div className="p-4 text-center text-muted-foreground">Loading cases...</div>
+                                <div className="p-4 text-center text-muted-foreground">Loading cases…</div>
                             ) : filteredCases.length > 0 ? (
-                                filteredCases.map((caseItem) => (
-                                    <div
-                                        key={caseItem.id}
-                                        onClick={() => selectCase(caseItem)}
-                                        className="px-4 py-3 hover:bg-primary/5 cursor-pointer border-b border-gray-100 last:border-0 transition-colors"
-                                    >
-                                        <div className="flex items-center justify-between">
-                                            <div>
-                                                <p className="font-semibold text-foreground">
-                                                    Case #{caseItem.id} - {caseItem.animalName || 'Unknown animal'}
-                                                </p>
-                                                <p className="text-sm text-muted-foreground">
-                                                    {caseItem.farmerName || 'Farmer'} • {caseItem.caseType || caseItem.title}
-                                                </p>
+                                filteredCases.map((caseItem) => {
+                                    const statusColor =
+                                        caseItem.status === 'OPEN' ? 'bg-yellow-100 text-yellow-800' :
+                                        caseItem.status === 'IN_PROGRESS' ? 'bg-blue-100 text-blue-800' :
+                                        caseItem.status === 'ASSIGNED' || caseItem.status === 'RECEIVED' ? 'bg-indigo-100 text-indigo-800' :
+                                        'bg-gray-100 text-gray-700';
+                                    return (
+                                        <div
+                                            key={caseItem.id}
+                                            onClick={() => selectCase(caseItem)}
+                                            className="px-4 py-3 hover:bg-primary/5 cursor-pointer border-b border-gray-100 last:border-0 transition-colors"
+                                        >
+                                            <div className="flex items-center justify-between gap-2">
+                                                <div className="min-w-0">
+                                                    <p className="font-semibold text-foreground truncate">
+                                                        Case #{caseItem.id} — {caseItem.animalName || 'Unknown animal'}
+                                                    </p>
+                                                    <p className="text-sm text-muted-foreground truncate">
+                                                        {caseItem.farmerName || 'Farmer'} · {caseItem.caseType || caseItem.title}
+                                                    </p>
+                                                </div>
+                                                <span className={`text-xs font-medium px-2 py-1 rounded shrink-0 ${statusColor}`}>
+                                                    {caseItem.status}
+                                                </span>
                                             </div>
-                                            <span className="text-xs font-medium text-primary bg-primary/10 px-2 py-1 rounded">
-                                                {caseItem.status}
-                                            </span>
                                         </div>
-                                    </div>
-                                ))
+                                    );
+                                })
                             ) : (
                                 <div className="p-4 text-center text-muted-foreground">
-                                    No active cases found.
+                                    No cases found in the system.
                                 </div>
                             )}
                         </div>
