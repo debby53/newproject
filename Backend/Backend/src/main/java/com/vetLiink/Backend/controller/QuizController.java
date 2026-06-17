@@ -109,7 +109,7 @@ public class QuizController {
             // when there are no extra resources left to review.
             if (passed && enrollmentId != null) {
                 try {
-                    UserLessonProgressDTO progress = quizService.markLessonCompleteAfterQuiz(enrollmentId, lessonId, score);
+                    UserLessonProgressDTO progress = quizService.markLessonCompleteAfterQuiz(enrollmentId, lessonId, percentage);
                     response.put("lessonCompleted", progress != null && Boolean.TRUE.equals(progress.getCompleted()));
                     response.put("resourcesCompleted", progress != null && Boolean.TRUE.equals(progress.getResourcesCompleted()));
                     response.put("quizPassed", progress != null && Boolean.TRUE.equals(progress.getQuizPassed()));
