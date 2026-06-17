@@ -6,11 +6,11 @@ import java.nio.charset.StandardCharsets;
 import java.util.LinkedHashMap;
 import java.util.Map;
 
-final class DatabaseUrlParser {
+public final class DatabaseUrlParser {
 
     private DatabaseUrlParser() {}
 
-    static Map<String, String> parse(String databaseUrl) {
+    public static Map<String, String> parse(String databaseUrl) {
         if (databaseUrl == null || databaseUrl.isBlank()) {
             return null;
         }
