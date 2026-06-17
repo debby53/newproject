@@ -9,29 +9,47 @@ import '../../models/models.dart';
 import '../../widgets/ui_state_views.dart';
 
 class FarmerDashboard extends StatefulWidget {
-  final UserSession session;
+  final UserSession? session;
 
-  const FarmerDashboard({super.key, required this.session});
+  const FarmerDashboard({super.key, this.session});
 
   @override
   State<FarmerDashboard> createState() => _FarmerDashboardState();
 }
 
 class _FarmerDashboardState extends State<FarmerDashboard> {
+  UserSession? _session;
+  bool _sessionLoaded = false;
+
   late Future<List<AnimalDTO>> _animalsFuture;
   late Future<List<CaseDTO>> _casesFuture;
 
   @override
   void initState() {
     super.initState();
+    _initSession();
+  }
+
+  Future<void> _initSession() async {
+    UserSession? session = widget.session;
+    if (session == null || session.token.isEmpty) {
+      session = await SessionStore().get();
+    }
+    if (!mounted) return;
+    setState(() {
+      _session = session;
+      _sessionLoaded = true;
+    });
     _loadData();
   }
 
   void _loadData() {
-    final client = ApiClient(baseUrl: defaultApiBase, token: widget.session.token);
+    final s = _session;
+    if (s == null || s.token.isEmpty) return;
+    final client = ApiClient(baseUrl: defaultApiBase, token: s.token);
     setState(() {
-      _animalsFuture = client.getAnimalsByFarmer(widget.session.userId);
-      _casesFuture = client.getCasesByFarmer(widget.session.userId);
+      _animalsFuture = client.getAnimalsByFarmer(s.userId);
+      _casesFuture = client.getCasesByFarmer(s.userId);
     });
   }
 
@@ -42,6 +60,25 @@ class _FarmerDashboardState extends State<FarmerDashboard> {
   @override
   Widget build(BuildContext context) {
     final t = languageProvider.t;
+
+    if (!_sessionLoaded) {
+      return const Scaffold(body: Center(child: CircularProgressIndicator()));
+    }
+    if (_session == null || _session!.token.isEmpty) {
+      return Scaffold(
+        body: Center(
+          child: Column(
+            mainAxisSize: MainAxisSize.min,
+            children: [
+              const Text('Session expired. Please log in again.'),
+              const SizedBox(height: 12),
+              FilledButton(onPressed: () => context.go('/login'), child: const Text('Go to Login')),
+            ],
+          ),
+        ),
+      );
+    }
+
     return Scaffold(
       appBar: AppBar(
         title: Text(t('farmer_dashboard')),
@@ -73,7 +110,7 @@ class _FarmerDashboardState extends State<FarmerDashboard> {
                   radius: 30,
                   backgroundColor: AppColors.primary.withValues(alpha: 0.15),
                   child: Text(
-                    widget.session.name.isNotEmpty ? widget.session.name[0].toUpperCase() : 'U',
+                    _session!.name.isNotEmpty ? _session!.name[0].toUpperCase() : 'U',
                     style: const TextStyle(color: AppColors.primary, fontSize: 24, fontWeight: FontWeight.bold),
                   ),
                 ),
@@ -83,7 +120,7 @@ class _FarmerDashboardState extends State<FarmerDashboard> {
                     crossAxisAlignment: CrossAxisAlignment.start,
                     children: [
                       Text('Welcome back,', style: Theme.of(context).textTheme.bodyMedium?.copyWith(color: AppColors.textMuted)),
-                      Text(widget.session.name, style: Theme.of(context).textTheme.titleLarge?.copyWith(fontWeight: FontWeight.bold)),
+                      Text(_session!.name, style: Theme.of(context).textTheme.titleLarge?.copyWith(fontWeight: FontWeight.bold)),
                     ],
                   ),
                 ),

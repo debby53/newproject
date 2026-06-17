@@ -10,25 +10,46 @@ import '../../widgets/app_drawer.dart';
 import '../../widgets/ui_state_views.dart';
 
 class VetDashboard extends StatefulWidget {
-  final UserSession session;
+  final UserSession? session;
 
-  const VetDashboard({super.key, required this.session});
+  const VetDashboard({super.key, this.session});
 
   @override
   State<VetDashboard> createState() => _VetDashboardState();
 }
 
 class _VetDashboardState extends State<VetDashboard> {
+  UserSession? _session;
+  bool _sessionLoaded = false;
+
   late Future<List<CaseDTO>> _casesFuture;
   late Future<int> _farmersCountFuture;
 
   @override
   void initState() {
     super.initState();
+    _initSession();
+  }
+
+  Future<void> _initSession() async {
+    UserSession? session = widget.session;
+
+    // If the passed session has no token (e.g. navigated via drawer without extra),
+    // fall back to the stored session.
+    if (session == null || session.token.isEmpty) {
+      session = await SessionStore().get();
+    }
+
+    if (!mounted) return;
+    setState(() {
+      _session = session;
+      _sessionLoaded = true;
+    });
     _reload();
   }
 
   void _reload() {
+    if (_session == null) return;
     setState(() {
       _casesFuture = _loadCases();
       _farmersCountFuture = _loadFarmersCount();
@@ -36,14 +57,18 @@ class _VetDashboardState extends State<VetDashboard> {
   }
 
   Future<List<CaseDTO>> _loadCases() async {
-    final client = ApiClient(baseUrl: defaultApiBase, token: widget.session.token);
-    return client.getCasesForVeterinarianDashboard(widget.session.userId);
+    final s = _session;
+    if (s == null || s.token.isEmpty) return [];
+    final client = ApiClient(baseUrl: defaultApiBase, token: s.token);
+    return client.getCasesForVeterinarianDashboard(s.userId);
   }
 
   Future<int> _loadFarmersCount() async {
-    final client = ApiClient(baseUrl: defaultApiBase, token: widget.session.token);
+    final s = _session;
+    if (s == null || s.token.isEmpty) return 0;
+    final client = ApiClient(baseUrl: defaultApiBase, token: s.token);
     try {
-      final farmers = await client.getFarmersInVetSector(widget.session.userId);
+      final farmers = await client.getFarmersInVetSector(s.userId);
       return farmers.length;
     } catch (_) {
       return 0;
@@ -63,6 +88,31 @@ class _VetDashboardState extends State<VetDashboard> {
   @override
   Widget build(BuildContext context) {
     final t = languageProvider.t;
+
+    if (!_sessionLoaded) {
+      return const Scaffold(
+        body: Center(child: CircularProgressIndicator()),
+      );
+    }
+
+    if (_session == null || _session!.token.isEmpty) {
+      return Scaffold(
+        body: Center(
+          child: Column(
+            mainAxisSize: MainAxisSize.min,
+            children: [
+              const Text('Session expired. Please log in again.'),
+              const SizedBox(height: 12),
+              FilledButton(
+                onPressed: () => context.go('/login'),
+                child: const Text('Go to Login'),
+              ),
+            ],
+          ),
+        ),
+      );
+    }
+
     return Scaffold(
       appBar: AppBar(
         title: Text(t('vet_dashboard')),
@@ -91,6 +141,7 @@ class _VetDashboardState extends State<VetDashboard> {
           child: Column(
             crossAxisAlignment: CrossAxisAlignment.stretch,
             children: [
+              // Vet profile banner
               Container(
                 padding: const EdgeInsets.all(16),
                 decoration: BoxDecoration(
@@ -106,7 +157,7 @@ class _VetDashboardState extends State<VetDashboard> {
                         crossAxisAlignment: CrossAxisAlignment.start,
                         children: [
                           Text(
-                            'Dr. ${widget.session.name}',
+                            'Dr. ${_session!.name}',
                             style: Theme.of(context).textTheme.titleLarge?.copyWith(fontWeight: FontWeight.bold, color: Colors.white),
                           ),
                           const Text('Licensed Veterinarian', style: TextStyle(color: Colors.white70)),
@@ -117,6 +168,8 @@ class _VetDashboardState extends State<VetDashboard> {
                 ),
               ),
               const SizedBox(height: 16),
+
+              // Quick actions
               Text(t('quick_actions'), style: Theme.of(context).textTheme.titleMedium?.copyWith(fontWeight: FontWeight.bold)),
               const SizedBox(height: 8),
               Wrap(
@@ -134,15 +187,64 @@ class _VetDashboardState extends State<VetDashboard> {
                 ],
               ),
               const SizedBox(height: 24),
+
+              // Stats + cases section (graceful error handling)
               FutureBuilder<List<dynamic>>(
                 future: Future.wait<dynamic>([_casesFuture, _farmersCountFuture]),
                 builder: (context, snapshot) {
                   if (snapshot.connectionState == ConnectionState.waiting) {
                     return const LoadingView(label: 'Loading dashboard...');
                   }
+
                   if (snapshot.hasError) {
-                    return ErrorView(message: 'Could not load dashboard.\n${snapshot.error}', onRetry: _reload);
+                    return Column(
+                      crossAxisAlignment: CrossAxisAlignment.stretch,
+                      children: [
+                        Container(
+                          padding: const EdgeInsets.all(14),
+                          decoration: BoxDecoration(
+                            color: Colors.orange.shade50,
+                            borderRadius: BorderRadius.circular(12),
+                            border: Border.all(color: Colors.orange.shade200),
+                          ),
+                          child: Row(
+                            children: [
+                              Icon(Icons.warning_amber_rounded, color: Colors.orange.shade700),
+                              const SizedBox(width: 10),
+                              Expanded(
+                                child: Text(
+                                  'Could not load live data. Check your connection or backend server.',
+                                  style: TextStyle(color: Colors.orange.shade800),
+                                ),
+                              ),
+                              TextButton(
+                                onPressed: _reload,
+                                child: const Text('Retry'),
+                              ),
+                            ],
+                          ),
+                        ),
+                        const SizedBox(height: 12),
+                        // Still show action chips above and stat placeholders
+                        Row(
+                          children: [
+                            Expanded(child: _StatCard(label: 'Active cases', value: '—', color: Colors.red)),
+                            const SizedBox(width: 12),
+                            Expanded(child: _StatCard(label: 'Resolved (month)', value: '—', color: Colors.green)),
+                          ],
+                        ),
+                        const SizedBox(height: 12),
+                        Row(
+                          children: [
+                            Expanded(child: _StatCard(label: 'Avg response', value: '—', color: Colors.blue)),
+                            const SizedBox(width: 12),
+                            Expanded(child: _StatCard(label: 'Farmers (sector)', value: '—', color: Colors.purple)),
+                          ],
+                        ),
+                      ],
+                    );
                   }
+
                   final cases = (snapshot.data?[0] as List<CaseDTO>?) ?? <CaseDTO>[];
                   final farmersCount = (snapshot.data?[1] as int?) ?? 0;
 

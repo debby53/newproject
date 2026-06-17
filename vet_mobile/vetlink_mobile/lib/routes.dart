@@ -78,7 +78,7 @@ final GoRouter appRouter = GoRouter(
       path: '/farmer',
       builder: (context, state) {
         final session = state.extra as UserSession?;
-        return FarmerDashboard(session: session ?? UserSession(token: '', role: 'farmer', name: 'Farmer', email: '', userId: 0));
+        return FarmerDashboard(session: session);
       },
       routes: [
         GoRoute(
@@ -127,7 +127,7 @@ final GoRouter appRouter = GoRouter(
       path: '/cahw',
       builder: (context, state) {
         final session = state.extra as UserSession?;
-        return CahwDashboard(session: session ?? UserSession(token: '', role: 'cahw', name: 'Worker', email: '', userId: 0));
+        return CahwDashboard(session: session);
       },
       routes: [
         GoRoute(
@@ -186,7 +186,7 @@ final GoRouter appRouter = GoRouter(
       path: '/vet',
       builder: (context, state) {
         final session = state.extra as UserSession?;
-         return VetDashboard(session: session ?? UserSession(token: '', role: 'veterinarian', name: 'Vet', email: '', userId: 0));
+        return VetDashboard(session: session);
       },
       routes: [
          GoRoute(

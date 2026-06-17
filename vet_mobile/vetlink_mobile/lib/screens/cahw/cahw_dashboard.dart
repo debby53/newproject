@@ -9,15 +9,18 @@ import '../../widgets/app_drawer.dart';
 import '../../widgets/ui_state_views.dart';
 
 class CahwDashboard extends StatefulWidget {
-  final UserSession session;
+  final UserSession? session;
 
-  const CahwDashboard({super.key, required this.session});
+  const CahwDashboard({super.key, this.session});
 
   @override
   State<CahwDashboard> createState() => _CahwDashboardState();
 }
 
 class _CahwDashboardState extends State<CahwDashboard> {
+  UserSession? _session;
+  bool _sessionLoaded = false;
+
   late Future<List<CaseDTO>> _casesFuture;
   late Future<List<UserTrainingDTO>> _trainingsFuture;
   late Future<List<CertificationDTO>> _certsFuture;
@@ -27,38 +30,62 @@ class _CahwDashboardState extends State<CahwDashboard> {
   @override
   void initState() {
     super.initState();
+    _initSession();
+  }
+
+  Future<void> _initSession() async {
+    UserSession? session = widget.session;
+    if (session == null || session.token.isEmpty) {
+      session = await SessionStore().get();
+    }
+    if (!mounted) return;
+    setState(() {
+      _session = session;
+      _sessionLoaded = true;
+    });
     _loadAll();
   }
 
   Future<List<CaseDTO>> _loadCases() async {
-    final client = ApiClient(baseUrl: defaultApiBase, token: widget.session.token);
-    final certs = await client.getCertificationsByUser(widget.session.userId);
+    final s = _session;
+    if (s == null || s.token.isEmpty) return [];
+    final client = ApiClient(baseUrl: defaultApiBase, token: s.token);
+    final certs = await client.getCertificationsByUser(s.userId);
     final hasCertificate = certs.any((c) => c.status.toUpperCase() != 'REVOKED');
     if (!hasCertificate) return <CaseDTO>[];
-    return client.getCasesByCAHWLocation(widget.session.userId);
+    return client.getCasesByCAHWLocation(s.userId);
   }
 
   Future<List<UserTrainingDTO>> _loadTrainings() async {
-    final client = ApiClient(baseUrl: defaultApiBase, token: widget.session.token);
-    return client.getUserTrainings(widget.session.userId);
+    final s = _session;
+    if (s == null || s.token.isEmpty) return [];
+    final client = ApiClient(baseUrl: defaultApiBase, token: s.token);
+    return client.getUserTrainings(s.userId);
   }
 
   Future<List<CertificationDTO>> _loadCerts() async {
-    final client = ApiClient(baseUrl: defaultApiBase, token: widget.session.token);
-    return client.getCertificationsByUser(widget.session.userId);
+    final s = _session;
+    if (s == null || s.token.isEmpty) return [];
+    final client = ApiClient(baseUrl: defaultApiBase, token: s.token);
+    return client.getCertificationsByUser(s.userId);
   }
 
   Future<List<NotificationDTO>> _loadNotifications() async {
-    final client = ApiClient(baseUrl: defaultApiBase, token: widget.session.token);
-    return client.getNotificationsByUser(widget.session.userId);
+    final s = _session;
+    if (s == null || s.token.isEmpty) return [];
+    final client = ApiClient(baseUrl: defaultApiBase, token: s.token);
+    return client.getNotificationsByUser(s.userId);
   }
 
   Future<List<TrainingDTO>> _loadPublishedTrainings() async {
-    final client = ApiClient(baseUrl: defaultApiBase, token: widget.session.token);
+    final s = _session;
+    if (s == null || s.token.isEmpty) return [];
+    final client = ApiClient(baseUrl: defaultApiBase, token: s.token);
     return client.getPublishedTrainings();
   }
 
   void _loadAll() {
+    if (_session == null) return;
     setState(() {
       _casesFuture = _loadCases();
       _trainingsFuture = _loadTrainings();
@@ -71,6 +98,25 @@ class _CahwDashboardState extends State<CahwDashboard> {
   @override
   Widget build(BuildContext context) {
     final t = languageProvider.t;
+
+    if (!_sessionLoaded) {
+      return const Scaffold(body: Center(child: CircularProgressIndicator()));
+    }
+    if (_session == null || _session!.token.isEmpty) {
+      return Scaffold(
+        body: Center(
+          child: Column(
+            mainAxisSize: MainAxisSize.min,
+            children: [
+              const Text('Session expired. Please log in again.'),
+              const SizedBox(height: 12),
+              FilledButton(onPressed: () => context.go('/login'), child: const Text('Go to Login')),
+            ],
+          ),
+        ),
+      );
+    }
+
     return Scaffold(
       appBar: AppBar(
         title: Text(t('cahw_dashboard')),
@@ -147,7 +193,7 @@ class _CahwDashboardState extends State<CahwDashboard> {
                 crossAxisAlignment: CrossAxisAlignment.start,
                 children: [
                   Text(
-                    'Welcome back, ${widget.session.name}',
+                    'Welcome back, ${_session!.name}',
                     style: Theme.of(context).textTheme.titleLarge?.copyWith(
                           fontWeight: FontWeight.w900,
                           color: Colors.white,
