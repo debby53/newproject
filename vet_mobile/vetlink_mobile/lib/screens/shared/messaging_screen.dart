@@ -7,8 +7,9 @@ import '../../models/models.dart';
 import '../../services/api_client.dart';
 import '../../services/session_store.dart';
 import '../../theme/app_colors.dart';
+import 'call_screen.dart';
 
-/// Messages + calls in one place (matches web). Pick contacts by name; voice/video use backend + desktop WebRTC note.
+/// Messages + calls in one place (matches web). Pick contacts by name; voice/video use real WebRTC.
 class RoleMessagesScreen extends StatefulWidget {
   const RoleMessagesScreen({super.key, required this.drawer});
 
@@ -293,6 +294,94 @@ class _RoleMessagesScreenState extends State<RoleMessagesScreen> {
     }
   }
 
+  Future<void> _onMessageLongPress(MessageDTO m) async {
+    if (m.senderId != _session?.userId || m.id == null) return;
+    final action = await showModalBottomSheet<String>(
+      context: context,
+      builder: (ctx) => SafeArea(
+        child: Column(
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            ListTile(
+              leading: const Icon(Icons.edit),
+              title: const Text('Edit message'),
+              onTap: () => Navigator.pop(ctx, 'edit'),
+            ),
+            ListTile(
+              leading: const Icon(Icons.delete_outline, color: AppColors.destructive),
+              title: const Text('Delete message', style: TextStyle(color: AppColors.destructive)),
+              onTap: () => Navigator.pop(ctx, 'delete'),
+            ),
+          ],
+        ),
+      ),
+    );
+    if (action == 'edit') {
+      await _editMessage(m);
+    } else if (action == 'delete') {
+      await _deleteMessage(m);
+    }
+  }
+
+  Future<void> _editMessage(MessageDTO m) async {
+    final controller = TextEditingController(text: m.content);
+    final newText = await showDialog<String>(
+      context: context,
+      builder: (ctx) => AlertDialog(
+        title: const Text('Edit message'),
+        content: TextField(
+          controller: controller,
+          autofocus: true,
+          maxLines: 4,
+          minLines: 1,
+          decoration: const InputDecoration(border: OutlineInputBorder()),
+        ),
+        actions: [
+          TextButton(onPressed: () => Navigator.pop(ctx), child: const Text('Cancel')),
+          FilledButton(onPressed: () => Navigator.pop(ctx, controller.text.trim()), child: const Text('Save')),
+        ],
+      ),
+    );
+    if (newText == null || newText.isEmpty || newText == m.content || m.id == null) return;
+    try {
+      final client = await _api();
+      await client.updateMessage(m.id!, newText);
+      if (_partnerId != null) await _openThread(_partnerId!);
+    } catch (e) {
+      if (mounted) {
+        ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text('Edit failed: $e')));
+      }
+    }
+  }
+
+  Future<void> _deleteMessage(MessageDTO m) async {
+    if (m.id == null) return;
+    final ok = await showDialog<bool>(
+      context: context,
+      builder: (ctx) => AlertDialog(
+        title: const Text('Delete message?'),
+        content: const Text('This message will be permanently removed.'),
+        actions: [
+          TextButton(onPressed: () => Navigator.pop(ctx, false), child: const Text('Cancel')),
+          TextButton(
+            onPressed: () => Navigator.pop(ctx, true),
+            child: const Text('Delete', style: TextStyle(color: AppColors.destructive)),
+          ),
+        ],
+      ),
+    );
+    if (ok != true) return;
+    try {
+      final client = await _api();
+      await client.deleteMessage(m.id!);
+      if (_partnerId != null) await _openThread(_partnerId!);
+    } catch (e) {
+      if (mounted) {
+        ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text('Delete failed: $e')));
+      }
+    }
+  }
+
   List<UserDTO> _eligibleNewChatUsers(List<UserDTO> active) {
     final s = _session;
     final me = _me;
@@ -334,33 +423,27 @@ class _RoleMessagesScreenState extends State<RoleMessagesScreen> {
 
   Future<void> _startApiCall(String callType) async {
     final pid = _partnerId;
-    if (pid == null) return;
+    final session = _session;
+    if (pid == null || session == null) return;
     try {
       final client = await _api();
       final call = await client.initiateCall(recipientId: pid, callType: callType);
-      if (!mounted) return;
-      await showDialog<void>(
-        context: context,
-        builder: (ctx) => AlertDialog(
-          title: Text(callType == 'video' ? 'Video call' : 'Voice call'),
-          content: Text(
-            'Call #${call.id} — ${call.status}.\n\n'
-            'Connecting ${callType == 'video' ? 'video' : 'audio'} call session...',
+      if (!mounted || call.id == null) return;
+      await Navigator.of(context).push(
+        MaterialPageRoute(
+          builder: (_) => CallScreen(
+            userId: session.userId,
+            peerId: pid,
+            callId: call.id!,
+            peerName: _partner?.name ?? 'Contact',
+            video: callType == 'video',
+            isCaller: true,
           ),
-          actions: [
-            TextButton(onPressed: () => Navigator.pop(ctx), child: const Text('OK')),
-            FilledButton(
-              onPressed: () async {
-                Navigator.pop(ctx);
-                try {
-                  if (call.id != null) await client.endCall(call.id!);
-                } catch (_) {}
-              },
-              child: const Text('End call'),
-            ),
-          ],
         ),
       );
+      try {
+        await client.endCall(call.id!);
+      } catch (_) {}
     } catch (e) {
       if (mounted) {
         ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text('Call failed: $e')));
@@ -400,12 +483,25 @@ class _RoleMessagesScreenState extends State<RoleMessagesScreen> {
             FilledButton(
               onPressed: () async {
                 Navigator.pop(ctx);
+                final session = _session;
                 try {
                   await client.acceptCall(c.id!);
-                  if (mounted) {
-                    ScaffoldMessenger.of(context).showSnackBar(
-                      const SnackBar(content: Text('Call accepted successfully.')),
+                  if (mounted && session != null) {
+                    await Navigator.of(context).push(
+                      MaterialPageRoute(
+                        builder: (_) => CallScreen(
+                          userId: session.userId,
+                          peerId: c.callerId,
+                          callId: c.id!,
+                          peerName: c.callerName ?? 'Caller',
+                          video: c.callType == 'video',
+                          isCaller: false,
+                        ),
+                      ),
                     );
+                    try {
+                      await client.endCall(c.id!);
+                    } catch (_) {}
                   }
                 } catch (e) {
                   if (mounted) {
@@ -593,7 +689,9 @@ class _RoleMessagesScreenState extends State<RoleMessagesScreen> {
                     final t = _messageTime(m);
                     return Align(
                       alignment: mine ? Alignment.centerRight : Alignment.centerLeft,
-                      child: Container(
+                      child: GestureDetector(
+                        onLongPress: mine ? () => _onMessageLongPress(m) : null,
+                        child: Container(
                         margin: const EdgeInsets.only(bottom: 10),
                         constraints: BoxConstraints(maxWidth: MediaQuery.of(context).size.width * 0.78),
                         padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 10),
@@ -627,6 +725,7 @@ class _RoleMessagesScreenState extends State<RoleMessagesScreen> {
                               ),
                           ],
                         ),
+                      ),
                       ),
                     );
                   },

@@ -159,7 +159,7 @@ class _EmergencyCaseScreenState extends State<EmergencyCaseScreen> {
                     Text('Location Details', style: TextStyle(fontWeight: FontWeight.bold, fontSize: 16, color: AppColors.textMuted)),
                     Divider(),
                     SizedBox(height: 8),
-                    Text('Severity: ${_caseData!.severity}'),
+                    Text('Severity: ${_caseData!.severityDisplay}'),
                     SizedBox(height: 4),
                     Text('Status: ${_caseData!.status ?? 'OPEN'}'),
                     SizedBox(height: 4),

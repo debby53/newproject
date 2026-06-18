@@ -143,6 +143,20 @@ class _LoginScreenState extends State<LoginScreen> {
     required String fallbackIdentifier,
     required String fallbackRole,
   }) async {
+    // Admin accounts are managed on the web only — block them on mobile.
+    final rawRole = (response['role'] ?? response['user']?['role'] ?? '').toString().trim().toLowerCase();
+    if (rawRole == 'admin') {
+      const adminMessage =
+          'Admin accounts can only be used on the web dashboard. Please sign in with a farmer, veterinarian, or CAHW account.';
+      if (!mounted) return;
+      setState(() {
+        _error = adminMessage;
+        _info = null;
+        _routeMessage = null;
+      });
+      return;
+    }
+
     final status = (response['status'] ?? response['user']?['status'] ?? '').toString().toUpperCase();
     final requiresApproval = response['requiresApproval'] == true || (status.isNotEmpty && status != 'ACTIVE');
     if (requiresApproval) {

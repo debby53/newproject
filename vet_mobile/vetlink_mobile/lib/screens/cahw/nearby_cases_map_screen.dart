@@ -246,7 +246,7 @@ class _NearbyCasesMapScreenState extends State<NearbyCasesMapScreen> {
                         contentPadding: EdgeInsets.zero,
                         leading: CircleAvatar(backgroundColor: AppColors.primary.withValues(alpha: 0.1), child: const Icon(Icons.location_on, color: AppColors.primary)),
                         title: Text(c.title),
-                        subtitle: Text('Case #${c.id ?? '-'} • ${c.caseType} • Severity ${c.severity} • ${c.status ?? 'OPEN'}'),
+                        subtitle: Text('Case #${c.id ?? '-'} • ${c.caseType} • Severity ${c.severityDisplay} • ${c.status ?? 'OPEN'}'),
                         trailing: const Icon(Icons.chevron_right),
                         onTap: c.id == null ? null : () => context.push('/cahw/case/${c.id}'),
                       ),

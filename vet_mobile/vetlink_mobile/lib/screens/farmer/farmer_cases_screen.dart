@@ -44,7 +44,7 @@ class _FarmerCasesScreenState extends State<FarmerCasesScreen> {
               const SizedBox(height: 8),
               Text('Case Type: ${c.caseType}'),
               const SizedBox(height: 8),
-              Text('Severity: ${c.severity}'),
+              Text('Severity: ${c.severityDisplay}'),
               const SizedBox(height: 8),
               Text(c.description),
             ],
@@ -99,7 +99,7 @@ class _FarmerCasesScreenState extends State<FarmerCasesScreen> {
     String title = c.title;
     String description = c.description;
     String caseType = c.caseType;
-    String severityText = c.severity.toString();
+    String severityText = c.severityDisplay;
 
     final updated = await showDialog<CaseDTO>(
       context: context,
@@ -141,7 +141,7 @@ class _FarmerCasesScreenState extends State<FarmerCasesScreen> {
           TextButton(onPressed: () => Navigator.pop(context), child: const Text('Cancel')),
           FilledButton(
             onPressed: () {
-              final parsedSeverity = int.tryParse(severityText.trim()) ?? c.severity;
+              final parsedSeverity = double.tryParse(severityText.trim()) ?? c.severity;
               Navigator.pop(
                 context,
                 CaseDTO(

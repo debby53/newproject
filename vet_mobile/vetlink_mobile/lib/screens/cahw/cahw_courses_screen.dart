@@ -6,6 +6,7 @@ import '../../services/session_store.dart';
 import '../../theme/app_colors.dart';
 import '../../widgets/app_drawer.dart';
 import '../../widgets/ui_state_views.dart';
+import 'certificate_screen.dart';
 
 class CahwCoursesScreen extends StatefulWidget {
   const CahwCoursesScreen({super.key});
@@ -36,6 +37,7 @@ class _CahwCoursesScreenState extends State<CahwCoursesScreen> {
       certs: certs,
       userId: session.userId,
       token: session.token,
+      name: session.name,
     );
   }
 
@@ -127,6 +129,12 @@ class _CahwCoursesScreenState extends State<CahwCoursesScreen> {
                         leading: const Icon(Icons.workspace_premium, color: AppColors.primary),
                         title: Text(cert.title),
                         subtitle: Text('Status: ${cert.status}'),
+                        trailing: const Icon(Icons.chevron_right),
+                        onTap: () => Navigator.of(context).push(
+                          MaterialPageRoute(
+                            builder: (_) => CertificateScreen(cert: cert, recipientName: data.name ?? 'Certificate Holder'),
+                          ),
+                        ),
                       ),
                     ),
                   ),
@@ -198,6 +206,7 @@ class _CoursesData {
   final List<CertificationDTO> certs;
   final int? userId;
   final String? token;
+  final String? name;
 
   const _CoursesData({
     this.trainings = const <TrainingDTO>[],
@@ -205,5 +214,6 @@ class _CoursesData {
     this.certs = const <CertificationDTO>[],
     this.userId,
     this.token,
+    this.name,
   });
 }

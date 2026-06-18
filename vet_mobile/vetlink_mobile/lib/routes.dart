@@ -32,6 +32,7 @@ import 'screens/shared/ration_calculator_screen.dart';
 import 'screens/shared/marketplace_screen.dart';
 import 'screens/shared/settings_screen.dart';
 import 'screens/shared/notifications_screen.dart';
+import 'screens/shared/schedule_visit_screen.dart';
 
 import 'screens/vet/vet_dashboard.dart';
 import 'screens/vet/emergency_case_screen.dart';
@@ -45,6 +46,7 @@ import 'screens/vet/vet_messages_screen.dart';
 import 'screens/vet/vet_analytics_screen.dart';
 import 'screens/vet/vet_my_courses_screen.dart';
 import 'screens/vet/vet_cahws_screen.dart';
+import 'screens/vet/vet_advisories_screen.dart';
 
 final GlobalKey<NavigatorState> _rootNavigatorKey = GlobalKey<NavigatorState>();
 
@@ -118,6 +120,10 @@ final GoRouter appRouter = GoRouter(
         GoRoute(
           path: 'analytics',
           builder: (context, state) => const FarmerAnalyticsScreen(),
+        ),
+        GoRoute(
+          path: 'visits',
+          builder: (context, state) => const ScheduleVisitScreen(role: 'farmer'),
         ),
       ]
     ),
@@ -232,6 +238,14 @@ final GoRouter appRouter = GoRouter(
         GoRoute(
           path: 'cahws',
           builder: (context, state) => const VetCahwsScreen(),
+        ),
+        GoRoute(
+          path: 'advisories',
+          builder: (context, state) => const VetAdvisoriesScreen(),
+        ),
+        GoRoute(
+          path: 'visits',
+          builder: (context, state) => const ScheduleVisitScreen(role: 'veterinarian'),
         ),
       ]
     ),

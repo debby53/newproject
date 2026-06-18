@@ -10,6 +10,18 @@ int? parseJsonInt(dynamic value) {
 
 int parseJsonIntReq(dynamic value, [int fallback = 0]) => parseJsonInt(value) ?? fallback;
 
+double? parseJsonDouble(dynamic value) {
+  if (value == null) return null;
+  if (value is num) return value.toDouble();
+  return double.tryParse(value.toString());
+}
+
+double parseJsonDoubleReq(dynamic value, [double fallback = 0]) => parseJsonDouble(value) ?? fallback;
+
+/// Formats a numeric severity for display, dropping a trailing ".0" (e.g. 5.0 -> "5", 7.5 -> "7.5").
+String formatSeverity(double value) =>
+    value == value.roundToDouble() ? value.toInt().toString() : value.toString();
+
 class UserDTO {
   final int? id;
   final String name;
@@ -55,7 +67,7 @@ class CaseDTO {
   final String title;
   final String description;
   final String caseType;
-  final int severity;
+  final double severity;
   final String? status;
   final String? diagnosis;
   final String? treatment;
@@ -69,6 +81,9 @@ class CaseDTO {
     required this.title, required this.description, required this.caseType, required this.severity,
     this.status, this.diagnosis, this.treatment, this.resolution, this.createdAt, this.updatedAt,
   });
+
+  /// Severity formatted for display (drops trailing ".0").
+  String get severityDisplay => formatSeverity(severity);
 
   factory CaseDTO.fromJson(Map<String, dynamic> json) => CaseDTO(
         id: parseJsonInt(json['id']),
@@ -84,7 +99,7 @@ class CaseDTO {
         title: json['title']?.toString() ?? '',
         description: json['description']?.toString() ?? '',
         caseType: json['caseType']?.toString() ?? '',
-        severity: parseJsonIntReq(json['severity'], 1),
+        severity: parseJsonDoubleReq(json['severity'], 1),
         status: json['status']?.toString(),
         diagnosis: json['diagnosis']?.toString(),
         treatment: json['treatment']?.toString(),
@@ -172,8 +187,25 @@ class TreatmentPlanDTO {
   final int duration;
   final int compliance;
   final String status;
+  final String? activityType;
+  final String? startDate;
+  final String? endDate;
+  final String? createdAt;
 
-  TreatmentPlanDTO({this.id, this.caseId, required this.veterinarianId, required this.treatment, required this.notes, required this.duration, required this.compliance, required this.status});
+  TreatmentPlanDTO({
+    this.id,
+    this.caseId,
+    required this.veterinarianId,
+    required this.treatment,
+    required this.notes,
+    required this.duration,
+    required this.compliance,
+    required this.status,
+    this.activityType,
+    this.startDate,
+    this.endDate,
+    this.createdAt,
+  });
 
   factory TreatmentPlanDTO.fromJson(Map<String, dynamic> json) => TreatmentPlanDTO(
         id: parseJsonInt(json['id']),
@@ -184,6 +216,10 @@ class TreatmentPlanDTO {
         duration: parseJsonIntReq(json['duration']),
         compliance: parseJsonIntReq(json['compliance']),
         status: json['status']?.toString() ?? '',
+        activityType: json['activityType']?.toString(),
+        startDate: json['startDate']?.toString(),
+        endDate: json['endDate']?.toString(),
+        createdAt: json['createdAt']?.toString(),
       );
 
   Map<String, dynamic> toJson() => {
@@ -195,6 +231,70 @@ class TreatmentPlanDTO {
         'duration': duration,
         'compliance': compliance,
         'status': status,
+        if (activityType != null) 'activityType': activityType,
+        if (startDate != null) 'startDate': startDate,
+        if (endDate != null) 'endDate': endDate,
+      };
+}
+
+class VisitDTO {
+  final int? id;
+  final int? caseId;
+  final int veterinarianId;
+  final int farmerId;
+  final int? animalId;
+  final String scheduledDate;
+  final String? purpose;
+  final String? notes;
+  final String? status;
+  final String? location;
+  final String? farmerName;
+  final String? veterinarianName;
+  final String? animalName;
+
+  VisitDTO({
+    this.id,
+    this.caseId,
+    required this.veterinarianId,
+    required this.farmerId,
+    this.animalId,
+    required this.scheduledDate,
+    this.purpose,
+    this.notes,
+    this.status,
+    this.location,
+    this.farmerName,
+    this.veterinarianName,
+    this.animalName,
+  });
+
+  factory VisitDTO.fromJson(Map<String, dynamic> json) => VisitDTO(
+        id: parseJsonInt(json['id']),
+        caseId: parseJsonInt(json['caseId']),
+        veterinarianId: parseJsonIntReq(json['veterinarianId']),
+        farmerId: parseJsonIntReq(json['farmerId']),
+        animalId: parseJsonInt(json['animalId']),
+        scheduledDate: json['scheduledDate']?.toString() ?? '',
+        purpose: json['purpose']?.toString(),
+        notes: json['notes']?.toString(),
+        status: json['status']?.toString(),
+        location: json['location']?.toString(),
+        farmerName: json['farmerName']?.toString(),
+        veterinarianName: json['veterinarianName']?.toString(),
+        animalName: json['animalName']?.toString(),
+      );
+
+  Map<String, dynamic> toJson() => {
+        if (id != null) 'id': id,
+        if (caseId != null) 'caseId': caseId,
+        'veterinarianId': veterinarianId,
+        'farmerId': farmerId,
+        if (animalId != null) 'animalId': animalId,
+        'scheduledDate': scheduledDate,
+        if (purpose != null) 'purpose': purpose,
+        if (notes != null) 'notes': notes,
+        if (status != null) 'status': status,
+        if (location != null) 'location': location,
       };
 }
 
@@ -206,6 +306,8 @@ class HealthRecordDTO {
   final String description;
   final String diagnosis;
   final String treatment;
+  final double? weight;
+  final String? notes;
   final String? createdAt;
 
   HealthRecordDTO({
@@ -216,6 +318,8 @@ class HealthRecordDTO {
     required this.description,
     required this.diagnosis,
     required this.treatment,
+    this.weight,
+    this.notes,
     this.createdAt,
   });
 
@@ -227,6 +331,8 @@ class HealthRecordDTO {
         description: json['details']?.toString() ?? json['description']?.toString() ?? '',
         diagnosis: json['diagnosis']?.toString() ?? '',
         treatment: json['treatment']?.toString() ?? '',
+        weight: parseJsonDouble(json['weight']),
+        notes: json['notes']?.toString(),
         createdAt: json['createdAt']?.toString() ?? json['recordDate']?.toString(),
       );
 
@@ -237,6 +343,8 @@ class HealthRecordDTO {
         'details': description,
         'diagnosis': diagnosis,
         'treatment': treatment,
+        if (weight != null) 'weight': weight,
+        if (notes != null && notes!.trim().isNotEmpty) 'notes': notes,
       };
 }
 
@@ -291,6 +399,7 @@ class LessonDTO {
   final bool completed;
   final bool resourcesCompleted;
   final bool quizPassed;
+  final bool videoWatched;
   final bool hasQuiz;
   final int? quizId;
   final bool hasMandatoryResources;
@@ -312,6 +421,7 @@ class LessonDTO {
     this.completed = false,
     this.resourcesCompleted = false,
     this.quizPassed = false,
+    this.videoWatched = false,
     this.hasQuiz = false,
     this.quizId,
     this.hasMandatoryResources = false,
@@ -334,6 +444,7 @@ class LessonDTO {
         completed: json['completed'] == true || json['completed'] == 1,
         resourcesCompleted: json['resourcesCompleted'] == true || json['resourcesCompleted'] == 1,
         quizPassed: json['quizPassed'] == true || json['quizPassed'] == 1,
+        videoWatched: json['videoWatched'] == true || json['videoWatched'] == 1,
         hasQuiz: json['hasQuiz'] == true || json['hasQuiz'] == 1,
         quizId: parseJsonInt(json['quizId']),
         hasMandatoryResources: json['hasMandatoryResources'] == true || json['hasMandatoryResources'] == 1,
@@ -430,23 +541,48 @@ class MarketListingDTO {
   final String title;
   final String description;
   final double price;
+  final double? unitPrice;
+  final int? quantityAvailable;
   final String category;
+  final String? location;
   final String? imageUrl;
   final int sellerId;
   final String? sellerName;
+  final String? sellerPhone;
+  final String? sellerEmail;
   final String? status;
 
-  MarketListingDTO({this.id, required this.title, required this.description, required this.price, required this.category, this.imageUrl, required this.sellerId, this.sellerName, this.status});
+  MarketListingDTO({
+    this.id,
+    required this.title,
+    required this.description,
+    required this.price,
+    this.unitPrice,
+    this.quantityAvailable,
+    required this.category,
+    this.location,
+    this.imageUrl,
+    required this.sellerId,
+    this.sellerName,
+    this.sellerPhone,
+    this.sellerEmail,
+    this.status,
+  });
 
   factory MarketListingDTO.fromJson(Map<String, dynamic> json) => MarketListingDTO(
         id: parseJsonInt(json['id']),
         title: json['title']?.toString() ?? '',
         description: json['description']?.toString() ?? '',
-        price: json['price'] == null ? 0 : (json['price'] is num ? (json['price'] as num).toDouble() : double.tryParse(json['price'].toString()) ?? 0),
-        category: json['category']?.toString() ?? '',
+        price: parseJsonDoubleReq(json['price']),
+        unitPrice: parseJsonDouble(json['unitPrice']),
+        quantityAvailable: parseJsonInt(json['quantityAvailable']),
+        category: (json['type'] ?? json['category'] ?? '').toString(),
+        location: json['location']?.toString(),
         imageUrl: json['imageUrl']?.toString(),
         sellerId: parseJsonIntReq(json['sellerId']),
         sellerName: json['sellerName']?.toString(),
+        sellerPhone: json['sellerPhone']?.toString(),
+        sellerEmail: json['sellerEmail']?.toString(),
         status: json['status']?.toString(),
       );
 
@@ -455,7 +591,10 @@ class MarketListingDTO {
         'title': title,
         'description': description,
         'price': price,
-        'category': category,
+        if (unitPrice != null) 'unitPrice': unitPrice,
+        if (quantityAvailable != null) 'quantityAvailable': quantityAvailable,
+        'type': category,
+        if (location != null && location!.trim().isNotEmpty) 'location': location,
         if (imageUrl != null) 'imageUrl': imageUrl,
         'sellerId': sellerId,
         if (status != null) 'status': status,
@@ -559,20 +698,95 @@ class CertificationDTO {
   final int userId;
   final String title;
   final String status;
+  final String? issuedBy;
+  final String? description;
+  final String? issuedDate;
+  final String? expiryDate;
+  final String? certificateUrl;
 
   CertificationDTO({
     this.id,
     required this.userId,
     required this.title,
     required this.status,
+    this.issuedBy,
+    this.description,
+    this.issuedDate,
+    this.expiryDate,
+    this.certificateUrl,
   });
 
   factory CertificationDTO.fromJson(Map<String, dynamic> json) => CertificationDTO(
         id: parseJsonInt(json['id']),
         userId: parseJsonIntReq(json['userId']),
         title: (json['title'] ?? json['name'] ?? 'Certification').toString(),
-        status: (json['status'] ?? 'ACTIVE').toString(),
+        status: (json['status'] ?? (json['isActive'] == true ? 'ACTIVE' : 'ACTIVE')).toString(),
+        issuedBy: json['issuedBy']?.toString(),
+        description: json['description']?.toString(),
+        issuedDate: json['issuedDate']?.toString(),
+        expiryDate: json['expiryDate']?.toString(),
+        certificateUrl: json['certificateUrl']?.toString(),
       );
+}
+
+class AdvisoryDTO {
+  final int? id;
+  final String category;
+  final String title;
+  final String? content;
+  final String? symptoms;
+  final String? treatment;
+  final String? prevention;
+  final String? location;
+  final int? createdById;
+  final String? createdByName;
+  final bool? active;
+  final String? createdAt;
+  final String? updatedAt;
+
+  AdvisoryDTO({
+    this.id,
+    required this.category,
+    required this.title,
+    this.content,
+    this.symptoms,
+    this.treatment,
+    this.prevention,
+    this.location,
+    this.createdById,
+    this.createdByName,
+    this.active,
+    this.createdAt,
+    this.updatedAt,
+  });
+
+  factory AdvisoryDTO.fromJson(Map<String, dynamic> json) => AdvisoryDTO(
+        id: parseJsonInt(json['id']),
+        category: (json['category'] ?? 'TREATMENT').toString(),
+        title: json['title']?.toString() ?? '',
+        content: json['content']?.toString(),
+        symptoms: json['symptoms']?.toString(),
+        treatment: json['treatment']?.toString(),
+        prevention: json['prevention']?.toString(),
+        location: json['location']?.toString(),
+        createdById: parseJsonInt(json['createdById']),
+        createdByName: json['createdByName']?.toString(),
+        active: json['active'] == null ? null : (json['active'] == true || json['active'] == 1),
+        createdAt: json['createdAt']?.toString(),
+        updatedAt: json['updatedAt']?.toString(),
+      );
+
+  Map<String, dynamic> toJson() => {
+        if (id != null) 'id': id,
+        'category': category,
+        'title': title,
+        if (content != null && content!.trim().isNotEmpty) 'content': content,
+        if (symptoms != null && symptoms!.trim().isNotEmpty) 'symptoms': symptoms,
+        if (treatment != null && treatment!.trim().isNotEmpty) 'treatment': treatment,
+        if (prevention != null && prevention!.trim().isNotEmpty) 'prevention': prevention,
+        if (location != null && location!.trim().isNotEmpty) 'location': location,
+        if (createdById != null) 'createdById': createdById,
+      };
 }
 
 class LocationNodeDTO {

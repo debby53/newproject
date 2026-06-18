@@ -180,6 +180,7 @@ class _VetDashboardState extends State<VetDashboard> {
                   ActionChip(label: Text(t('my_patients')), onPressed: () => context.push('/vet/patients')),
                   ActionChip(label: const Text('CAHWs'), onPressed: () => context.push('/vet/cahws')),
                   ActionChip(label: const Text('Treatment plans'), onPressed: () => context.push('/vet/treatment-plans')),
+                  ActionChip(label: Text(t('advisories')), onPressed: () => context.push('/vet/advisories')),
                   ActionChip(label: const Text('My courses'), onPressed: () => context.push('/vet/my-courses')),
                   ActionChip(label: const Text('Upload training'), onPressed: () => context.push('/vet/training-upload')),
                   ActionChip(label: Text(t('analytics')), onPressed: () => context.push('/vet/analytics')),
@@ -354,7 +355,7 @@ class _VetDashboardState extends State<VetDashboard> {
                             ),
                             child: ListTile(
                               title: Text(u.title, style: const TextStyle(fontWeight: FontWeight.bold)),
-                              subtitle: Text('Severity: ${u.severity} • ${u.status ?? ''}'),
+                              subtitle: Text('Severity: ${u.severityDisplay} • ${u.status ?? ''}'),
                               trailing: FilledButton(
                                 style: FilledButton.styleFrom(backgroundColor: AppColors.destructive),
                                 onPressed: () => context.push('/vet/emergency'),

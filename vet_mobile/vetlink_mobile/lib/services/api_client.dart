@@ -197,6 +197,25 @@ class ApiClient {
     return allFarmers.where((f) => f.locationId == vetLocationId).toList();
   }
 
+  Future<UserDTO> updateOwnProfile(int id, Map<String, dynamic> data) async {
+    final res = await _httpClient.put(
+      Uri.parse('$baseUrl/users/$id/profile'),
+      headers: _headers(),
+      body: jsonEncode(data),
+    );
+    return UserDTO.fromJson(_handleResponse(res));
+  }
+
+  Future<String> changePassword(int id, String currentPassword, String newPassword) async {
+    final res = await _httpClient.put(
+      Uri.parse('$baseUrl/users/$id/change-password'),
+      headers: _headers(),
+      body: jsonEncode({'currentPassword': currentPassword, 'newPassword': newPassword}),
+    );
+    final payload = _handleResponse(res, unwrap: false);
+    return payload?.toString() ?? 'Password changed';
+  }
+
   Future<List<UserDTO>> getActiveUsers() async {
     final res = await _httpClient.get(Uri.parse('$baseUrl/users/active'), headers: _headers());
     final list = _handleListResponse(res);
@@ -376,6 +395,21 @@ class ApiClient {
     return HealthRecordDTO.fromJson(_handleResponse(res));
   }
 
+  Future<HealthRecordDTO> updateHealthRecord(int id, HealthRecordDTO data) async {
+    final res = await _httpClient.put(
+      Uri.parse('$baseUrl/health-records/$id'),
+      headers: _headers(),
+      body: jsonEncode(data.toJson()),
+    );
+    return HealthRecordDTO.fromJson(_handleResponse(res));
+  }
+
+  Future<String> deleteHealthRecord(int id) async {
+    final res = await _httpClient.delete(Uri.parse('$baseUrl/health-records/$id'), headers: _headers());
+    final payload = _handleResponse(res);
+    return payload?.toString() ?? 'Health record deleted';
+  }
+
   Future<String> logTreatment({
     required int animalId,
     required int cahwId,
@@ -413,6 +447,58 @@ class ApiClient {
     final res = await _httpClient.get(Uri.parse('$baseUrl/treatment-plans/veterinarian/$vetId'), headers: _headers());
     final list = _handleListResponse(res);
     return list.map((e) => TreatmentPlanDTO.fromJson(e)).toList();
+  }
+
+  Future<TreatmentPlanDTO> updateTreatmentPlan(int id, TreatmentPlanDTO data) async {
+    final res = await _httpClient.put(
+      Uri.parse('$baseUrl/treatment-plans/$id'),
+      headers: _headers(),
+      body: jsonEncode(data.toJson()),
+    );
+    return TreatmentPlanDTO.fromJson(_handleResponse(res));
+  }
+
+  Future<String> deleteTreatmentPlan(int id) async {
+    final res = await _httpClient.delete(Uri.parse('$baseUrl/treatment-plans/$id'), headers: _headers());
+    final payload = _handleResponse(res);
+    return payload?.toString() ?? 'Treatment plan deleted';
+  }
+
+  // ============ VISITS ============
+  Future<VisitDTO> createVisit(VisitDTO data) async {
+    final res = await _httpClient.post(
+      Uri.parse('$baseUrl/visits'),
+      headers: _headers(),
+      body: jsonEncode(data.toJson()),
+    );
+    return VisitDTO.fromJson(_handleResponse(res));
+  }
+
+  Future<List<VisitDTO>> getVisitsByVeterinarian(int vetId) async {
+    final res = await _httpClient.get(Uri.parse('$baseUrl/visits/veterinarian/$vetId'), headers: _headers());
+    final list = _handleListResponse(res);
+    return list.map((e) => VisitDTO.fromJson(Map<String, dynamic>.from(e as Map))).toList();
+  }
+
+  Future<List<VisitDTO>> getVisitsByFarmer(int farmerId) async {
+    final res = await _httpClient.get(Uri.parse('$baseUrl/visits/farmer/$farmerId'), headers: _headers());
+    final list = _handleListResponse(res);
+    return list.map((e) => VisitDTO.fromJson(Map<String, dynamic>.from(e as Map))).toList();
+  }
+
+  Future<void> completeVisit(int id) async {
+    final res = await _httpClient.put(Uri.parse('$baseUrl/visits/$id/complete'), headers: _headers());
+    _handleResponse(res, unwrap: false);
+  }
+
+  Future<void> cancelVisit(int id) async {
+    final res = await _httpClient.put(Uri.parse('$baseUrl/visits/$id/cancel'), headers: _headers());
+    _handleResponse(res, unwrap: false);
+  }
+
+  Future<void> deleteVisit(int id) async {
+    final res = await _httpClient.delete(Uri.parse('$baseUrl/visits/$id'), headers: _headers());
+    _handleResponse(res, unwrap: false);
   }
 
   // ============ TRAININGS ============
@@ -489,6 +575,90 @@ class ApiClient {
   }
 
   // ============ LESSONS ============
+  Future<TrainingDTO> updateTraining(int id, TrainingDTO data) async {
+    final res = await _httpClient.put(
+      Uri.parse('$baseUrl/trainings/$id'),
+      headers: _headers(),
+      body: jsonEncode(data.toJson()),
+    );
+    return TrainingDTO.fromJson(_handleResponse(res));
+  }
+
+  Future<String> deleteTraining(int id) async {
+    final res = await _httpClient.delete(Uri.parse('$baseUrl/trainings/$id'), headers: _headers());
+    final payload = _handleResponse(res, unwrap: false);
+    return payload?.toString() ?? 'Training deleted';
+  }
+
+  Future<List<UserTrainingDTO>> getTrainingEnrollments(int trainingId) async {
+    final res = await _httpClient.get(Uri.parse('$baseUrl/trainings/$trainingId/enrollments'), headers: _headers());
+    final list = _handleListResponse(res);
+    return list.map((e) => UserTrainingDTO.fromJson(Map<String, dynamic>.from(e as Map))).toList();
+  }
+
+  Future<LessonDTO> createLesson(int trainingId, Map<String, dynamic> lesson) async {
+    final res = await _httpClient.post(
+      Uri.parse('$baseUrl/trainings/$trainingId/lessons'),
+      headers: _headers(),
+      body: jsonEncode(lesson),
+    );
+    return LessonDTO.fromJson(_handleResponse(res));
+  }
+
+  Future<LessonDTO> updateLesson(int lessonId, Map<String, dynamic> lesson) async {
+    final res = await _httpClient.put(
+      Uri.parse('$baseUrl/lessons/$lessonId'),
+      headers: _headers(),
+      body: jsonEncode(lesson),
+    );
+    return LessonDTO.fromJson(_handleResponse(res));
+  }
+
+  Future<void> deleteLesson(int lessonId) async {
+    final res = await _httpClient.delete(Uri.parse('$baseUrl/lessons/$lessonId'), headers: _headers());
+    _handleResponse(res, unwrap: false);
+  }
+
+  Future<String> uploadLessonVideo(int lessonId, File file) async {
+    final req = http.MultipartRequest('POST', Uri.parse('$baseUrl/lessons/$lessonId/video'));
+    if (token != null && token!.isNotEmpty) req.headers['Authorization'] = 'Bearer $token';
+    req.files.add(await http.MultipartFile.fromPath('file', file.path));
+    final streamed = await req.send();
+    final res = await http.Response.fromStream(streamed);
+    final payload = _handleResponse(res);
+    if (payload is Map && payload['filename'] != null) return payload['filename'].toString();
+    return payload?.toString() ?? '';
+  }
+
+  Future<String> uploadLessonDocument(int lessonId, File file) async {
+    final req = http.MultipartRequest('POST', Uri.parse('$baseUrl/lessons/$lessonId/document'));
+    if (token != null && token!.isNotEmpty) req.headers['Authorization'] = 'Bearer $token';
+    req.files.add(await http.MultipartFile.fromPath('file', file.path));
+    final streamed = await req.send();
+    final res = await http.Response.fromStream(streamed);
+    final payload = _handleResponse(res);
+    if (payload is Map && payload['filename'] != null) return payload['filename'].toString();
+    return payload?.toString() ?? '';
+  }
+
+  Future<void> createQuiz(int lessonId, Map<String, dynamic> quiz) async {
+    final res = await _httpClient.post(
+      Uri.parse('$baseUrl/lessons/$lessonId/quiz'),
+      headers: _headers(),
+      body: jsonEncode(quiz),
+    );
+    _handleResponse(res, unwrap: false);
+  }
+
+  Future<void> updateVideoProgress(int enrollmentId, int lessonId, int watchedSeconds) async {
+    final res = await _httpClient.post(
+      Uri.parse('$baseUrl/enrollments/$enrollmentId/lessons/$lessonId/video-progress'),
+      headers: _headers(),
+      body: jsonEncode({'watchedSeconds': watchedSeconds}),
+    );
+    _handleResponse(res, unwrap: false);
+  }
+
   Future<List<LessonDTO>> getCourseLessons(int trainingId) async {
     final res = await _httpClient.get(Uri.parse('$baseUrl/trainings/$trainingId/lessons'), headers: _headers());
     final list = _handleListResponse(res);
@@ -585,6 +755,22 @@ class ApiClient {
     );
   }
 
+  Future<MessageDTO> updateMessage(int messageId, String content) async {
+    final res = await _httpClient.put(
+      Uri.parse('$baseUrl/messages/$messageId'),
+      headers: _headers(),
+      body: jsonEncode({'content': content}),
+    );
+    final raw = _handleResponse(res);
+    if (raw is! Map) throw Exception('Invalid message response');
+    return MessageDTO.fromJson(Map<String, dynamic>.from(raw));
+  }
+
+  Future<void> deleteMessage(int messageId) async {
+    final res = await _httpClient.delete(Uri.parse('$baseUrl/messages/$messageId'), headers: _headers());
+    _handleResponse(res, unwrap: false);
+  }
+
   // ============ NOTIFICATIONS ============
   Future<List<NotificationDTO>> getNotificationsByUser(int userId) async {
     final res = await _httpClient.get(Uri.parse('$baseUrl/notifications/user/$userId'), headers: _headers());
@@ -594,6 +780,21 @@ class ApiClient {
 
   Future<void> markNotificationAsRead(int notificationId) async {
     final res = await _httpClient.put(Uri.parse('$baseUrl/notifications/$notificationId/read'), headers: _headers());
+    _handleResponse(res, unwrap: false);
+  }
+
+  Future<void> markAllNotificationsAsRead(int userId) async {
+    final res = await _httpClient.put(Uri.parse('$baseUrl/notifications/user/$userId/read-all'), headers: _headers());
+    _handleResponse(res, unwrap: false);
+  }
+
+  Future<void> deleteNotification(int notificationId) async {
+    final res = await _httpClient.delete(Uri.parse('$baseUrl/notifications/$notificationId'), headers: _headers());
+    _handleResponse(res, unwrap: false);
+  }
+
+  Future<void> deleteAllNotifications(int userId) async {
+    final res = await _httpClient.delete(Uri.parse('$baseUrl/notifications/user/$userId/delete-all'), headers: _headers());
     _handleResponse(res, unwrap: false);
   }
 
@@ -708,6 +909,40 @@ class ApiClient {
     return list.map((e) => CertificationDTO.fromJson(e)).toList();
   }
 
+  // ============ ADVISORIES ============
+  Future<List<AdvisoryDTO>> getAdvisories({String? category}) async {
+    final uri = (category != null && category.trim().isNotEmpty)
+        ? Uri.parse('$baseUrl/advisories').replace(queryParameters: {'category': category.trim()})
+        : Uri.parse('$baseUrl/advisories');
+    final res = await _httpClient.get(uri, headers: _headers());
+    final list = _handleListResponse(res);
+    return list.map((e) => AdvisoryDTO.fromJson(Map<String, dynamic>.from(e as Map))).toList();
+  }
+
+  Future<AdvisoryDTO> createAdvisory(AdvisoryDTO advisory) async {
+    final res = await _httpClient.post(
+      Uri.parse('$baseUrl/advisories'),
+      headers: _headers(),
+      body: jsonEncode(advisory.toJson()),
+    );
+    return AdvisoryDTO.fromJson(_handleResponse(res));
+  }
+
+  Future<AdvisoryDTO> updateAdvisory(int id, AdvisoryDTO advisory) async {
+    final res = await _httpClient.put(
+      Uri.parse('$baseUrl/advisories/$id'),
+      headers: _headers(),
+      body: jsonEncode(advisory.toJson()),
+    );
+    return AdvisoryDTO.fromJson(_handleResponse(res));
+  }
+
+  Future<String> deleteAdvisory(int id) async {
+    final res = await _httpClient.delete(Uri.parse('$baseUrl/advisories/$id'), headers: _headers());
+    final payload = _handleResponse(res);
+    return payload?.toString() ?? 'Advisory deleted';
+  }
+
   // ============ MARKETPLACE ============
   Future<List<MarketListingDTO>> getMarketListings({
     String? status,
@@ -750,6 +985,19 @@ class ApiClient {
       headers: _headers(),
     );
     _handleResponse(res, unwrap: false);
+  }
+
+  Future<String> uploadMarketImage(File file) async {
+    final req = http.MultipartRequest('POST', Uri.parse('$baseUrl/uploads/marketplace-image'));
+    if (token != null && token!.isNotEmpty) {
+      req.headers['Authorization'] = 'Bearer $token';
+    }
+    req.files.add(await http.MultipartFile.fromPath('file', file.path));
+    final streamed = await req.send();
+    final res = await http.Response.fromStream(streamed);
+    final payload = _handleResponse(res);
+    if (payload is Map && payload['imageUrl'] != null) return payload['imageUrl'].toString();
+    return payload?.toString() ?? '';
   }
 
   // ============ LOCATIONS ============

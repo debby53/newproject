@@ -66,10 +66,10 @@ class _RequestVetScreenState extends State<RequestVetScreen> {
     }
   }
 
-  int _mapSeverityToInt(String severity) {
+  double _mapSeverityToValue(String severity) {
     switch (severity) {
-      case 'low': return 3;
-      case 'high': return 8;
+      case 'low': return 2.5;
+      case 'high': return 7.5;
       case 'critical': return 10;
       case 'medium':
       default: return 5;
@@ -150,7 +150,7 @@ class _RequestVetScreenState extends State<RequestVetScreen> {
           title: _issueController.text.trim(),
           description: descriptionParts.join('\n\n'),
           caseType: _selectedAnimal!.type,
-          severity: _mapSeverityToInt(_severity),
+          severity: _mapSeverityToValue(_severity),
           status: 'OPEN',
         ),
       );

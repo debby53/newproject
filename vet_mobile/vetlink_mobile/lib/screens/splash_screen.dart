@@ -28,6 +28,14 @@ class _SplashScreenState extends State<SplashScreen> {
     final session = await SessionStore().get();
     if (!mounted) return;
 
+    // Admin is web-only — never restore an admin session into the mobile app.
+    if (session != null && session.role.toLowerCase() == 'admin') {
+      await SessionStore().clear();
+      if (!mounted) return;
+      context.go('/landing');
+      return;
+    }
+
     if (session != null) {
       context.go(_dashboardPath(session.role), extra: session);
       return;

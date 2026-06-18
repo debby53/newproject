@@ -4,6 +4,7 @@ import '../../services/api_client.dart';
 import '../../services/session_store.dart';
 import '../../theme/app_colors.dart';
 import '../../widgets/app_drawer.dart';
+import 'vet_course_manage_screen.dart';
 
 class VetTrainingUploadScreen extends StatefulWidget {
   const VetTrainingUploadScreen({super.key});
@@ -32,20 +33,24 @@ class _VetTrainingUploadScreenState extends State<VetTrainingUploadScreen> {
     setState(() => _loading = true);
     try {
       final client = ApiClient(baseUrl: defaultApiBase, token: session.token);
-      await client.createTraining(
+      final created = await client.createTraining(
         TrainingDTO(
           title: _titleController.text.trim(),
           description: _descriptionController.text.trim(),
           category: _categoryController.text.trim(),
           instructorId: session.userId,
-          status: 'PUBLISHED',
+          status: 'DRAFT',
         ),
       );
       if (!mounted) return;
       setState(() => _loading = false);
-      ScaffoldMessenger.of(context).showSnackBar(const SnackBar(content: Text('Training published')));
       _titleController.clear();
       _descriptionController.clear();
+      ScaffoldMessenger.of(context).showSnackBar(const SnackBar(content: Text('Course created — add lessons, then publish')));
+      await Navigator.push(
+        context,
+        MaterialPageRoute(builder: (_) => VetCourseManageScreen(training: created)),
+      );
     } catch (e) {
       if (!mounted) return;
       setState(() => _loading = false);
@@ -98,7 +103,7 @@ class _VetTrainingUploadScreenState extends State<VetTrainingUploadScreen> {
             const SizedBox(height: 32),
             FilledButton(
               onPressed: _loading ? null : _publishTraining,
-              child: _loading ? const Text('Publishing...') : const Text('Publish Course to CAHW Portal'),
+              child: _loading ? const Text('Creating...') : const Text('Create Course & Add Lessons'),
             )
           ],
         ),

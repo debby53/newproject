@@ -192,7 +192,7 @@ class _VetCasesScreenState extends State<VetCasesScreen> {
                           contentPadding: EdgeInsets.zero,
                           title: Text(c.title, style: const TextStyle(fontWeight: FontWeight.w700)),
                           subtitle: Text(
-                            'Farmer: ${c.farmerName ?? '—'}\nAnimal: ${c.animalName ?? c.animalType ?? '—'} | Severity: ${c.severity} | Case #${c.id ?? '-'}',
+                            'Farmer: ${c.farmerName ?? '—'}\nAnimal: ${c.animalName ?? c.animalType ?? '—'} | Severity: ${c.severityDisplay} | Case #${c.id ?? '-'}',
                           ),
                           isThreeLine: true,
                           trailing: Chip(

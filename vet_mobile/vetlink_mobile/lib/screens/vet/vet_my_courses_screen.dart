@@ -5,6 +5,7 @@ import '../../services/api_client.dart';
 import '../../services/session_store.dart';
 import '../../widgets/app_drawer.dart';
 import '../../widgets/ui_state_views.dart';
+import 'vet_course_manage_screen.dart';
 
 class VetMyCoursesScreen extends StatefulWidget {
   const VetMyCoursesScreen({super.key});
@@ -56,6 +57,14 @@ class _VetMyCoursesScreenState extends State<VetMyCoursesScreen> {
                 child: ListTile(
                   title: Text(t.title, style: const TextStyle(fontWeight: FontWeight.w600)),
                   subtitle: Text('${t.category} • ${t.status}'),
+                  trailing: const Icon(Icons.chevron_right),
+                  onTap: () async {
+                    final deleted = await Navigator.push<bool>(
+                      context,
+                      MaterialPageRoute(builder: (_) => VetCourseManageScreen(training: t)),
+                    );
+                    if (deleted == true || mounted) setState(() => _future = _load());
+                  },
                 ),
               );
             },

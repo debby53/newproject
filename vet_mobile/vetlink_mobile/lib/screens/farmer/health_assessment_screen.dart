@@ -52,13 +52,13 @@ class _HealthAssessmentScreenState extends State<HealthAssessmentScreen> {
     
     // Triage
     String result = 'Routine';
-    int severity = 1;
+    double severity = 1;
     if (_selectedSymptoms.contains('Breathing Difficulties') || _selectedSymptoms.contains('Abnormal Discharge')) {
       result = 'Emergency';
-      severity = 3;
+      severity = 10;
     } else if (_selectedSymptoms.length > 2) {
       result = 'Urgent';
-      severity = 2;
+      severity = 7.5;
     } else if (_selectedSymptoms.isEmpty) {
       result = 'Informational';
       severity = 1;

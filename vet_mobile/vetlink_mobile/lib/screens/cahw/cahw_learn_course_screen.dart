@@ -30,6 +30,21 @@ class _CahwLearnCourseScreenState extends State<CahwLearnCourseScreen> {
   late Future<List<UserTrainingDTO>> _enrollmentsFuture;
   bool _marking = false;
   bool _quizBusy = false;
+  final Set<int> _locallyWatched = <int>{};
+
+  bool _videoReady(LessonDTO l) {
+    if (widget.reviewMode) return true;
+    final hasVideo = (l.videoUrl ?? '').trim().isNotEmpty;
+    final id = l.lessonId ?? l.id;
+    return !hasVideo || l.videoWatched || (id != null && _locallyWatched.contains(id));
+  }
+
+  bool _canComplete(LessonDTO l) {
+    return _videoReady(l) &&
+        !l.completed &&
+        (!l.hasQuiz || l.quizPassed) &&
+        (!l.hasMandatoryResources || l.resourcesCompleted);
+  }
 
   @override
   void initState() {
@@ -84,19 +99,44 @@ class _CahwLearnCourseScreenState extends State<CahwLearnCourseScreen> {
   Uri? _resolveVideoUri(String url) => _resolveResourceUri(url, folder: 'videos');
   Uri? _resolveDocumentUri(String url) => _resolveResourceUri(url, folder: 'documents');
 
-  Future<void> _openVideo(String url) async {
+  Future<void> _openVideo(LessonDTO lesson) async {
+    final url = lesson.videoUrl ?? '';
     final uri = _resolveVideoUri(url);
     if (uri == null) {
       if (!mounted) return;
       ScaffoldMessenger.of(context).showSnackBar(const SnackBar(content: Text('Invalid video URL.')));
       return;
     }
+    final lessonId = lesson.lessonId ?? lesson.id;
+    final session = await SessionStore().get();
+    final client = session == null ? null : ApiClient(baseUrl: defaultApiBase, token: session.token);
+    final alreadyWatched = _videoReady(lesson);
+    if (!mounted) return;
     await showDialog<void>(
       context: context,
       builder: (_) => Dialog.fullscreen(
-        child: _LessonVideoPlayer(uri: uri),
+        child: _LessonVideoPlayer(
+          uri: uri,
+          blockSeek: !widget.reviewMode && !alreadyWatched,
+          onProgress: (widget.reviewMode || client == null || lessonId == null)
+              ? null
+              : (seconds) => client.updateVideoProgress(widget.enrollmentId, lessonId, seconds),
+          onWatched: widget.reviewMode
+              ? null
+              : () {
+                  if (lessonId != null && mounted) {
+                    setState(() => _locallyWatched.add(lessonId));
+                  }
+                },
+        ),
       ),
     );
+    if (!widget.reviewMode && mounted) {
+      setState(() {
+        _future = _load();
+        _enrollmentsFuture = _loadEnrollments();
+      });
+    }
   }
 
   Future<void> _openDocument(String url) async {
@@ -312,6 +352,8 @@ class _CahwLearnCourseScreenState extends State<CahwLearnCourseScreen> {
                   final lesson = lessons[i - 1];
                   final lessonId = lesson.lessonId ?? lesson.id;
                   final videoUrl = lesson.videoUrl;
+                  final ready = _videoReady(lesson);
+                  final canComplete = _canComplete(lesson);
                   return Card(
                     child: Padding(
                       padding: const EdgeInsets.all(12),
@@ -331,37 +373,41 @@ class _CahwLearnCourseScreenState extends State<CahwLearnCourseScreen> {
                             children: [
                               if (videoUrl != null && videoUrl.trim().isNotEmpty)
                                 OutlinedButton.icon(
-                                  onPressed: () => _openVideo(videoUrl),
-                                  icon: const Icon(Icons.play_circle_outline),
-                                  label: const Text('Video'),
+                                  onPressed: () => _openVideo(lesson),
+                                  icon: Icon(ready ? Icons.replay_outlined : Icons.play_circle_outline),
+                                  label: Text(ready ? 'Replay Video' : 'Watch Video'),
                                 ),
                               if (lesson.documentUrl != null && lesson.documentUrl!.trim().isNotEmpty)
                                 OutlinedButton.icon(
-                                  onPressed: () => _openDocument(lesson.documentUrl!),
+                                  onPressed: ready ? () => _openDocument(lesson.documentUrl!) : null,
                                   icon: const Icon(Icons.description_outlined),
                                   label: const Text('Document'),
                                 ),
                               if (lesson.externalLink != null && lesson.externalLink!.trim().isNotEmpty)
                                 OutlinedButton.icon(
-                                  onPressed: () => _openExternalLink(lesson.externalLink!),
+                                  onPressed: ready ? () => _openExternalLink(lesson.externalLink!) : null,
                                   icon: const Icon(Icons.link_outlined),
                                   label: const Text('Reference Link'),
                                 ),
                               if (lesson.hasQuiz)
                                 OutlinedButton.icon(
-                                  onPressed: (_quizBusy || lessonId == null) ? null : () => _openQuizForLesson(lessonId),
+                                  onPressed: (_quizBusy || lessonId == null || !ready) ? null : () => _openQuizForLesson(lessonId),
                                   icon: const Icon(Icons.quiz_outlined),
-                                  label: Text(widget.reviewMode ? 'Retake Quiz' : 'Take Quiz'),
+                                  label: Text(widget.reviewMode
+                                      ? 'Retake Quiz'
+                                      : (lesson.quizPassed ? 'Review Quiz' : 'Take Quiz')),
                                 ),
                               if (!widget.reviewMode)
                                 FilledButton.tonalIcon(
-                                  onPressed: (_marking || lessonId == null) ? null : () => _markComplete(lessonId),
-                                  icon: const Icon(Icons.done),
-                                  label: const Text('Mark Complete'),
+                                  onPressed: (_marking || lessonId == null || (!lesson.completed && !canComplete))
+                                      ? null
+                                      : () => _markComplete(lessonId),
+                                  icon: Icon(lesson.completed ? Icons.check_circle : Icons.done),
+                                  label: Text(lesson.completed ? 'Completed' : 'Mark Complete'),
                                 ),
                               if (!widget.reviewMode && lesson.hasMandatoryResources && !lesson.resourcesCompleted && lessonId != null)
                                 OutlinedButton.icon(
-                                  onPressed: () async {
+                                  onPressed: !ready ? null : () async {
                                     try {
                                       final session = await SessionStore().get();
                                       if (session == null) return;
@@ -387,6 +433,35 @@ class _CahwLearnCourseScreenState extends State<CahwLearnCourseScreen> {
                                 ),
                             ],
                           ),
+                          if (!widget.reviewMode && !ready) ...[
+                            const SizedBox(height: 6),
+                            Row(
+                              children: const [
+                                Icon(Icons.lock_outline, size: 14, color: Colors.orange),
+                                SizedBox(width: 6),
+                                Expanded(
+                                  child: Text(
+                                    'Watch the full video to unlock the quiz, resources and completion.',
+                                    style: TextStyle(fontSize: 12, color: Colors.orange),
+                                  ),
+                                ),
+                              ],
+                            ),
+                          ] else if (!widget.reviewMode && lesson.hasQuiz && !lesson.quizPassed && !lesson.completed) ...[
+                            const SizedBox(height: 6),
+                            Row(
+                              children: const [
+                                Icon(Icons.info_outline, size: 14, color: Colors.deepPurple),
+                                SizedBox(width: 6),
+                                Expanded(
+                                  child: Text(
+                                    'Pass the quiz to finish this lesson.',
+                                    style: TextStyle(fontSize: 12, color: Colors.deepPurple),
+                                  ),
+                                ),
+                              ],
+                            ),
+                          ],
                           if (lesson.transcript != null && lesson.transcript!.trim().isNotEmpty) ...[
                             const SizedBox(height: 10),
                             ExpansionTile(
@@ -486,8 +561,16 @@ class _EnrolledCoursesCard extends StatelessWidget {
 
 class _LessonVideoPlayer extends StatefulWidget {
   final Uri uri;
+  final bool blockSeek;
+  final Future<void> Function(int seconds)? onProgress;
+  final VoidCallback? onWatched;
 
-  const _LessonVideoPlayer({required this.uri});
+  const _LessonVideoPlayer({
+    required this.uri,
+    this.blockSeek = false,
+    this.onProgress,
+    this.onWatched,
+  });
 
   @override
   State<_LessonVideoPlayer> createState() => _LessonVideoPlayerState();
@@ -497,6 +580,9 @@ class _LessonVideoPlayerState extends State<_LessonVideoPlayer> {
   VideoPlayerController? _controller;
   String? _error;
   bool _loading = true;
+  int _maxWatched = 0;
+  int _lastReported = 0;
+  bool _watchedFired = false;
 
   @override
   void initState() {
@@ -509,6 +595,7 @@ class _LessonVideoPlayerState extends State<_LessonVideoPlayer> {
       final c = VideoPlayerController.networkUrl(widget.uri);
       await c.initialize();
       await c.setLooping(false);
+      c.addListener(_onTick);
       setState(() {
         _controller = c;
         _loading = false;
@@ -522,8 +609,36 @@ class _LessonVideoPlayerState extends State<_LessonVideoPlayer> {
     }
   }
 
+  void _onTick() {
+    final c = _controller;
+    if (c == null || !c.value.isInitialized) return;
+    final current = c.value.position.inSeconds;
+    final duration = c.value.duration.inSeconds;
+
+    // Block forward seeking past the furthest watched point (2s tolerance).
+    if (widget.blockSeek && current > _maxWatched + 2) {
+      c.seekTo(Duration(seconds: _maxWatched));
+      return;
+    }
+    if (current > _maxWatched) _maxWatched = current;
+
+    // Report progress at ~4s intervals.
+    if (widget.onProgress != null && current - _lastReported >= 4) {
+      _lastReported = current;
+      widget.onProgress!.call(current);
+    }
+
+    // Mark watched when within last 2 seconds (or ended).
+    if (!_watchedFired && duration > 0 && (duration - current) <= 2) {
+      _watchedFired = true;
+      widget.onProgress?.call(duration);
+      widget.onWatched?.call();
+    }
+  }
+
   @override
   void dispose() {
+    _controller?.removeListener(_onTick);
     _controller?.dispose();
     super.dispose();
   }
@@ -560,7 +675,13 @@ class _LessonVideoPlayerState extends State<_LessonVideoPlayer> {
                             child: VideoPlayer(c),
                           ),
                           const SizedBox(height: 12),
-                          VideoProgressIndicator(c, allowScrubbing: true),
+                          VideoProgressIndicator(c, allowScrubbing: !widget.blockSeek),
+                          if (widget.blockSeek)
+                            const Padding(
+                              padding: EdgeInsets.only(top: 6),
+                              child: Text('Seeking forward is disabled until you finish watching.',
+                                  style: TextStyle(fontSize: 11, color: Colors.white70)),
+                            ),
                           const SizedBox(height: 12),
                           IconButton(
                             iconSize: 40,

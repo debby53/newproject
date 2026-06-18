@@ -1,3 +1,5 @@
+import 'dart:convert';
+
 import 'package:flutter/material.dart';
 import 'package:go_router/go_router.dart';
 import '../../theme/app_colors.dart';
@@ -83,12 +85,106 @@ class _FarmerAnimalsScreenState extends State<FarmerAnimalsScreen> {
     }
   }
 
+  Map<String, String> _parseSpecificAttributes(String? raw) {
+    if (raw == null || raw.trim().isEmpty) return <String, String>{};
+    try {
+      final decoded = jsonDecode(raw);
+      if (decoded is Map) {
+        return decoded.map((k, v) => MapEntry(k.toString(), v?.toString() ?? ''));
+      }
+    } catch (_) {}
+    return <String, String>{};
+  }
+
+  List<Widget> _editSpecificFields(String type, Map<String, String> fields, void Function(VoidCallback) setLocalState) {
+    Widget select(String key, String label, List<DropdownMenuItem<String>> items) {
+      final current = (fields[key]?.isNotEmpty ?? false) ? fields[key] : null;
+      final valid = items.any((i) => i.value == current) ? current : null;
+      return Padding(
+        padding: const EdgeInsets.only(top: 10),
+        child: DropdownButtonFormField<String>(
+          initialValue: valid,
+          decoration: InputDecoration(labelText: label),
+          items: items,
+          onChanged: (v) => setLocalState(() => fields[key] = v ?? ''),
+        ),
+      );
+    }
+
+    Widget text(String key, String label, {TextInputType? keyboardType}) {
+      return Padding(
+        padding: const EdgeInsets.only(top: 10),
+        child: TextFormField(
+          initialValue: fields[key] ?? '',
+          keyboardType: keyboardType,
+          decoration: InputDecoration(labelText: label),
+          onChanged: (v) => fields[key] = v,
+        ),
+      );
+    }
+
+    switch (type) {
+      case 'dairy-cow':
+        return [
+          select('lactationStage', 'Lactation Stage', const [
+            DropdownMenuItem(value: 'lactating', child: Text('Lactating')),
+            DropdownMenuItem(value: 'dry', child: Text('Dry')),
+            DropdownMenuItem(value: 'heifer', child: Text('Heifer')),
+          ]),
+          text('dailyMilk', 'Daily Milk (L)', keyboardType: const TextInputType.numberWithOptions(decimal: true)),
+        ];
+      case 'beef-cattle':
+        return [
+          select('purpose', 'Purpose', const [
+            DropdownMenuItem(value: 'meat', child: Text('Meat')),
+            DropdownMenuItem(value: 'breeding', child: Text('Breeding')),
+            DropdownMenuItem(value: 'draft', child: Text('Draft')),
+          ]),
+        ];
+      case 'chicken':
+      case 'duck':
+        return [
+          select('productionType', 'Production Type', const [
+            DropdownMenuItem(value: 'layer', child: Text('Layer (Eggs)')),
+            DropdownMenuItem(value: 'broiler', child: Text('Broiler (Meat)')),
+            DropdownMenuItem(value: 'dual', child: Text('Dual Purpose')),
+          ]),
+          if (fields['productionType'] != 'broiler') text('dailyEggs', 'Daily Eggs', keyboardType: TextInputType.number),
+        ];
+      case 'goat':
+      case 'sheep':
+        return [
+          select('purpose', 'Primary Purpose', const [
+            DropdownMenuItem(value: 'meat', child: Text('Meat')),
+            DropdownMenuItem(value: 'milk', child: Text('Milk')),
+            DropdownMenuItem(value: 'wool', child: Text('Wool/Fiber')),
+            DropdownMenuItem(value: 'breeding', child: Text('Breeding')),
+          ]),
+        ];
+      case 'pig':
+        return [
+          select('category', 'Category', const [
+            DropdownMenuItem(value: 'piglet', child: Text('Piglet')),
+            DropdownMenuItem(value: 'weaner', child: Text('Weaner')),
+            DropdownMenuItem(value: 'fattener', child: Text('Fattener')),
+            DropdownMenuItem(value: 'sow', child: Text('Sow (Breeding Female)')),
+            DropdownMenuItem(value: 'boar', child: Text('Boar (Breeding Male)')),
+          ]),
+        ];
+      default:
+        return const [];
+    }
+  }
+
   Future<void> _editAnimal(AnimalDTO animal) async {
     if (animal.id == null) return;
     String name = animal.name;
     String breed = animal.breed;
     String weight = animal.weight?.toString() ?? '';
+    String age = animal.age.toString();
+    String gender = animal.gender.trim().toLowerCase();
     String healthStatus = _normalizeHealthStatus(animal.healthStatus);
+    final specificFields = _parseSpecificAttributes(animal.specificAttributes);
 
     final updated = await showDialog<AnimalDTO>(
       context: context,
@@ -113,10 +209,27 @@ class _FarmerAnimalsScreenState extends State<FarmerAnimalsScreen> {
                   ),
                   const SizedBox(height: 10),
                   TextFormField(
+                    initialValue: age,
+                    keyboardType: TextInputType.number,
+                    decoration: const InputDecoration(labelText: 'Age (years)'),
+                    onChanged: (v) => age = v,
+                  ),
+                  const SizedBox(height: 10),
+                  TextFormField(
                     initialValue: weight,
                     keyboardType: const TextInputType.numberWithOptions(decimal: true),
                     decoration: const InputDecoration(labelText: 'Weight (kg)'),
                     onChanged: (v) => weight = v,
+                  ),
+                  const SizedBox(height: 10),
+                  DropdownButtonFormField<String>(
+                    initialValue: const {'female', 'male'}.contains(gender) ? gender : null,
+                    decoration: const InputDecoration(labelText: 'Gender'),
+                    items: const [
+                      DropdownMenuItem(value: 'female', child: Text('Female')),
+                      DropdownMenuItem(value: 'male', child: Text('Male')),
+                    ],
+                    onChanged: (v) => setLocalState(() => gender = v ?? ''),
                   ),
                   const SizedBox(height: 10),
                   DropdownButtonFormField<String>(
@@ -132,6 +245,7 @@ class _FarmerAnimalsScreenState extends State<FarmerAnimalsScreen> {
                     ],
                     onChanged: (v) => setLocalState(() => healthStatus = v ?? 'healthy'),
                   ),
+                  ..._editSpecificFields(animal.type, specificFields, setLocalState),
                 ],
               ),
             ),
@@ -139,6 +253,7 @@ class _FarmerAnimalsScreenState extends State<FarmerAnimalsScreen> {
               TextButton(onPressed: () => Navigator.pop(context), child: const Text('Cancel')),
               FilledButton(
                 onPressed: () {
+                  final cleaned = Map<String, String>.from(specificFields)..removeWhere((k, v) => v.trim().isEmpty);
                   Navigator.pop(
                     context,
                     AnimalDTO(
@@ -146,12 +261,12 @@ class _FarmerAnimalsScreenState extends State<FarmerAnimalsScreen> {
                       name: name.trim().isEmpty ? animal.name : name.trim(),
                       type: animal.type,
                       breed: breed.trim().isEmpty ? animal.breed : breed.trim(),
-                      age: animal.age,
-                      gender: animal.gender,
+                      age: int.tryParse(age.trim()) ?? animal.age,
+                      gender: gender.trim().isEmpty ? animal.gender : gender.trim(),
                       farmerId: animal.farmerId,
                       healthStatus: healthStatus,
                       weight: double.tryParse(weight.trim()),
-                      specificAttributes: animal.specificAttributes,
+                      specificAttributes: cleaned.isEmpty ? null : jsonEncode(cleaned),
                     ),
                   );
                 },
